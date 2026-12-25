@@ -27,23 +27,29 @@ header h2{flex:1;margin:0;font-size:17px;font-weight:700;color:#1f3864}
 #close{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:6px;background:none;cursor:pointer}
 h3{margin:18px 10px 8px;font-size:12px;font-weight:600;color:#7b8496}
 nav{display:flex;flex-direction:column;gap:2px}
-nav button,aside a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 10px;border:0;border-left:3px solid transparent;border-radius:6px;background:none;color:inherit;font:500 14.5px system-ui,sans-serif;text-align:left;text-decoration:none;cursor:pointer}
-nav button:hover,aside a:hover,#close:hover{background:#f0f3f8}
+nav button,footer button,aside a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 10px;border:0;border-left:3px solid transparent;border-radius:6px;background:none;color:inherit;font:500 14.5px system-ui,sans-serif;text-align:left;text-decoration:none;cursor:pointer;overflow-wrap:anywhere}
+nav button:hover,footer button:hover,aside a:hover,#close:hover{background:#f0f3f8}
 nav button[aria-current="true"]{background:#e8eef8;border-left-color:#1f3864;color:#1f3864;font-weight:600}
 button:focus-visible,a:focus-visible{outline:2px solid #2f6fd6;outline-offset:-2px}
 svg{width:20px;height:20px;flex:none;fill:none;stroke:#7b8496;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 nav button[aria-current="true"] svg{stroke:#1f3864}
 footer{margin-top:auto;padding:8px 0;border-top:1px solid #e3e6eb;display:flex;flex-direction:column}
+#bar{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;max-width:calc(100vw - 110px)}
+#bar button{padding:10px 16px;border:0;border-radius:20px;background:#1f3864;color:#fff;font:500 14px system-ui,sans-serif;box-shadow:0 4px 14px #0f172a40;cursor:pointer}
 </style>
 </head>
 <body>
 <main id="main"><p id="msg">Loading your apps…</p></main>
+<div id="bar"><button id="allow" hidden></button></div>
 <button id="menu" aria-label="Switch app" title="Switch app"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button>
 <div id="shade" hidden></div>
 <aside id="side" hidden>
 <header><img src="hub-192.png" alt=""><h2>Aviation Hub</h2><button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
 <h3>Apps</h3><nav id="nav"></nav>
-<footer><a id="ext" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>Open in browser</a></footer>
+<footer>
+<button id="pick" hidden><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg><span id="pickText">Choose device folder</span></button>
+<button id="forget" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>Stop using this folder</button>
+<a id="ext" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>Open in browser</a></footer>
 </aside>
 <script>
 // Paste the /exec link of the NEW Apps Script project here.
@@ -55,8 +61,10 @@ const ICONS = [
   [/device/i, 'M4 5h16v11H4zM2 20h20'],                                      // laptop
   [/library/i, 'M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14']  // book
 ];
-// A page inside the Hub itself. Listed only where the browser can keep a folder open (Chrome and Edge on a computer).
-const LOCAL = window.showDirectoryPicker && !/Android/i.test(navigator.userAgent) ? [{ name: 'Device files', url: 'device.html' }] : [];
+// Folder reading works in Chrome and Edge on a computer.
+const CAN = !!window.showDirectoryPicker && !/Android/i.test(navigator.userAgent);
+// The separate page. Once the library shows your folder, change this to: const LOCAL = [];
+const LOCAL = CAN ? [{ name: 'Device files', url: 'device.html' }] : [];
 let apps = [], frames = [];
 function open_(yes) { $('side').hidden = $('shade').hidden = !yes; }
 $('menu').onclick = () => open_(true);
@@ -71,7 +79,6 @@ function show(i) {
     f.allow = 'clipboard-read; clipboard-write; fullscreen';
     $('main').appendChild(f);
   }
-  //frames.forEach((f, j) => { if (f) f.hidden = j !== i; });
   frames.forEach((f, j) => { if (f) f.style.visibility = j === i ? 'visible' : 'hidden'; });
   $('ext').href = a.url; $('ext').hidden = false;
   [...$('nav').children].forEach((b, j) => b.setAttribute('aria-current', j === i));
@@ -92,6 +99,92 @@ function draw(list) {
   let last = 0; try { last = Number(localStorage.getItem('tab')) || 0; } catch (e) {}
   show(apps[last] && !apps[last].newTab ? last : 0);
 }
+
+// ---- Device folder: read here, then passed to the library ----
+let folder = null, files = null, signature = '', scanning = null;
+const askers = new Map();   // library windows that asked for the files
+const db = new Promise((ok, no) => {
+  const r = indexedDB.open('hub-folder', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
+async function kv(mode, act) {
+  const d = await db;
+  return new Promise((ok, no) => {
+    const r = act(d.transaction('kv', mode).objectStore('kv'));
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  });
+}
+function label() {
+  $('pick').hidden = !CAN; $('forget').hidden = !folder;
+  $('pickText').textContent = folder ? 'Device folder: ' + folder.name : 'Choose device folder';
+}
+function prompt_(text) { $('allow').textContent = text || ''; $('allow').hidden = !text; }
+function send(win) {
+  if (win.closed) return askers.delete(win);
+  if (folder && !files) return;   // not read yet: the library keeps its last list
+  win.postMessage({ hubFiles: folder ? { name: folder.name, files } : null }, askers.get(win));
+}
+const sendAll = () => [...askers.keys()].forEach(send);
+async function walk(dir, path, out) {
+  for await (const h of dir.values()) {
+    if (h.kind === 'directory') await walk(h, path ? path + '/' + h.name : h.name, out).catch(() => {});
+    else if (/\.pdf$/i.test(h.name)) {
+      const file = await h.getFile().catch(() => null);
+      if (file) out.push({ path, file });
+    }
+  }
+}
+async function scan() {
+  const dir = folder; if (!dir) return;
+  if (await dir.queryPermission({ mode: 'read' }) !== 'granted') return prompt_('Allow access to ' + dir.name);
+  const out = [];
+  await walk(dir, '', out);
+  if (dir !== folder) return;
+  prompt_();
+  out.sort((a, b) => (a.path + '/' + a.file.name).localeCompare(b.path + '/' + b.file.name));
+  const now = JSON.stringify(out.map(f => [f.path, f.file.name, f.file.size, f.file.lastModified]));
+  if (files && now === signature) return;
+  files = out; signature = now; sendAll();
+}
+function sync() {
+  return scanning || (scanning = scan()
+    .catch(() => prompt_('Could not read ' + (folder ? folder.name : 'the folder') + '. Select to try again'))
+    .finally(() => scanning = null));
+}
+async function useFolder(dir) {
+  folder = dir; files = null; signature = ''; label(); prompt_();
+  await kv('readwrite', s => dir ? s.put(dir, 'dir') : s.delete('dir')).catch(() => {});
+  if (!dir) return sendAll();
+  if (scanning) await scanning;
+  await sync();
+}
+$('pick').onclick = async () => {
+  try { const dir = await showDirectoryPicker({ id: 'library', mode: 'read' }); open_(false); await useFolder(dir); }
+  catch (e) { if (e.name !== 'AbortError') alert(e.message); }
+};
+$('forget').onclick = () => useFolder(null);
+$('allow').onclick = async () => {
+  try { await folder.requestPermission({ mode: 'read' }); } catch (e) {}
+  sync();
+};
+const ready = CAN ? kv('readonly', s => s.get('dir')).then(d => { folder = d || null; }).catch(() => {}) : Promise.resolve();
+ready.then(() => { label(); sync(); });
+// Look for new, changed and deleted files while the Hub is on screen.
+const recheck = () => { if (folder && askers.size && document.visibilityState === 'visible') sync(); };
+setInterval(recheck, 15000);
+addEventListener('focus', recheck);
+document.addEventListener('visibilitychange', recheck);
+// Files go only to a library app: its page sits a few frames inside one of ours.
+function fromLibrary(win) {
+  for (let w = win; w && w !== window; w = w.parent) {
+    const i = frames.findIndex(f => f && f.contentWindow === w);
+    if (i >= 0) return /library/i.test(apps[i].name) && !/device/i.test(apps[i].name);
+    if (w === w.parent) break;
+  }
+  return false;
+}
+
 function hubKey(n) {
   if (n === 0) return open_($('side').hidden);
   const i = Math.floor((n - 1) / 3);
@@ -106,10 +199,16 @@ addEventListener('keydown', e => {
   const m = /^Numpad([0-9])$/.exec(e.code);
   if (m) hubKey(Number(m[1]));
 });
-addEventListener('message', e => {
+addEventListener('message', async e => {
   if (!e.origin.endsWith('.googleusercontent.com') || !e.data) return;
   if (e.data.hub === 'key') hubKey(e.data.v);
   if (e.data.hub === 'swipe') hubSwipe(e.data.v);
+  if (CAN && (e.data.hub === 'files' || e.data.hub === 'rescan') && fromLibrary(e.source)) {
+    askers.set(e.source, e.origin);
+    await ready;
+    send(e.source);
+    sync();
+  }
 });
 let saved = null;
 try { saved = JSON.parse(localStorage.getItem('apps')); if (saved) draw(saved); } catch (e) {}
