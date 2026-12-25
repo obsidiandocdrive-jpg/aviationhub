@@ -197,15 +197,16 @@ body.reading #view{padding-bottom:70px}
 body.reading{touch-action:pan-x pan-y}
 #down,#drive,#offline,aside .tree-row>button:not(.item){display:none!important}
 #allow{margin:0 12px 8px}body.reading.nosb header{display:none}
+.search{height:44px}#folder{display:flex;flex:none;align-items:center;justify-content:center;width:50px;height:50px;padding:0;border-radius:50%}#folder .ic{width:26px;height:26px}#folder.on{background:#c2e7ff;border-color:#c2e7ff}
 </style>
 </head>
 <body>
 <header>
   <button id="burger" aria-label="Show or hide sidebar"></button>
-  <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0v5l-8 5v2l8-2.5v5.5l-2 1.5V22l3.500-1 3.500 1v-2l-2-1.500V13z"/></svg></span>
+  <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" style="fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M4 5h16v11H4zM2 20h20"/></svg></span>
   <b>Device files</b>
   <div class="search"><button id="go" aria-label="Search"></button><input id="q" type="search" placeholder="Search documents" aria-label="Search documents"></div>
-  <button id="folder">Choose folder</button>
+  <button id="folder" title="Choose folder" aria-label="Choose folder"></button>
 </header>
 
 <div id="body">
@@ -311,12 +312,17 @@ async function scanFolder() {
   }
   await walk(root, '', 0);
   handles.clear(); found.forEach((h, id) => handles.set(id, h));
-  opened(); $('allow').hidden = true; $('folder').textContent = 'Change folder'; $('folder').title = root.name;
+  opened(); $('allow').hidden = true; markFolder(true);
   setTimeout(() => changed.forEach(reload));
   return JSON.stringify({ folders, files: list });
 }
 const getIndex = () => scanning || (scanning = scanFolder().finally(() => scanning = null));
+function markFolder(on) {
+  const b = $('folder'), label = on ? 'Change folder (' + root.name + ')' : 'Choose folder';
+  b.classList.toggle('on', on); b.title = label; b.setAttribute('aria-label', label);
+}
 function askAccess() {
+  markFolder(false);
   $('allow').textContent = 'Show files in ' + root.name; $('allow').hidden = false;
 }
 async function searchInside(raw) {
@@ -1472,7 +1478,7 @@ async function chapters() {
   })(outline, 0);
 }
 document.querySelectorAll('#side button[data-p]').forEach(b => {
-  icon(b, b.dataset.p);
+  icon(b, b.dataset.p === 'tree' ? 'device' : b.dataset.p);
   // Select the open section again to close the sidebar.
   b.onclick = () => {
     const shut = document.body.classList.contains('nosb');
@@ -1642,6 +1648,7 @@ $('offline').onclick = () => {
   }, e => say(e.message));
 };
 $('down').onclick = () => { const t = cur; download(t.id, t.name).catch(e => say(e.message)); };
+icon($('folder'), 'tree');
 $('folder').onclick = async () => {
   if (!window.showDirectoryPicker) return say('This browser cannot keep a folder open. Use Chrome or Edge on a computer.');
   let dir;
