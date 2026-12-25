@@ -1,155 +1,1805 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Device files</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
-html,body{margin:0;height:100%}
-body{display:flex;font:14px/1.4 system-ui,sans-serif;color:#1b2b36;background:#e9edf0}
-aside{width:300px;max-width:45%;flex:none;display:flex;flex-direction:column;background:#f8fafd;border-right:1px solid #d5dde2}
-header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #d5dde2;background:#fff}
-h1{flex:1;min-width:0;margin:0;font-size:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-button{font:inherit;color:inherit;cursor:pointer}
-header button,#allow{flex:none;padding:5px 12px;border:1px solid #d5dde2;border-radius:10px;background:#fff}
-#list{flex:1;overflow:auto;padding:6px 8px 60px}
-.item{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border:0;border-radius:8px;background:none;text-align:left;overflow-wrap:anywhere}
-.item:hover{background:#e9eef6}.item.cur{background:#c2e7ff}
-.kids{margin-left:18px}
-svg{width:18px;height:18px;flex:none;fill:none;stroke:#d93025;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.dir{font-weight:600}.dir svg{stroke:#5f6368;fill:#5f6368}
-main{flex:1;min-width:0;display:flex;flex-direction:column}
-#msg{margin:0;padding:12px;color:#1668a8}#msg:empty{display:none}
-#allow{margin:8px 12px}
-iframe{flex:1;width:100%;border:0}
+:root{--navy:#10324a;--bg:#e9edf0;--panel:#fff;--ink:#1b2b36;--mute:#647683;--line:#d5dde2;--blue:#1668a8;--mark:#f2b705}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.45 'IBM Plex Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+header{display:flex;gap:10px;align-items:center;padding:10px 14px;background:var(--navy);color:#fff;border-bottom:3px solid var(--mark);flex-wrap:wrap}
+header b{font-size:16px;margin-right:auto}
+button,input,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 11px}
+button{cursor:pointer}button:hover{border-color:var(--blue)}
+:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
+#q{width:min(380px,100%)}
+#body{flex:1;display:flex;min-height:0}
+aside{width:320px;flex:none;display:flex;flex-direction:column;background:var(--panel);border-right:1px solid var(--line)}
+#side{display:flex;border-bottom:1px solid var(--line)}
+#side button,#tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;white-space:nowrap}
+#side button{flex:1}
+#side .on,#tabs .on{border-bottom-color:var(--blue);font-weight:600}
+.panel{overflow:auto;padding:8px;flex:1}
+.row{display:flex;align-items:center;gap:6px}
+.item{flex:1;width:100%;text-align:left;border:0;background:none;padding:7px 8px;overflow-wrap:anywhere}
+.item:hover{background:var(--bg)}
+.item small{display:block;color:var(--mute)}
+.kids{margin-left:14px;border-left:1px solid var(--line);padding-left:4px}
+.off>.item{color:var(--mute);text-decoration:line-through}
+.note{color:var(--mute);padding:6px 8px}
+main{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+#tabs{display:flex;overflow-x:auto;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+#tools{display:flex;flex-wrap:wrap;gap:6px;padding:8px;align-items:center}
+#page{width:68px}
+#msg,#jobs,#sync,#markForm{padding:0 12px;color:var(--blue)}
+#markForm{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px}#markForm:empty{display:none}
+#view{overflow-anchor:none}
+#view{flex:1;overflow:auto;padding:12px;position:relative}
+.pg{margin:0 auto 12px;background:#fff;position:relative}
+.hl{position:absolute;background:#ffe14d;mix-blend-mode:multiply;pointer-events:none}.hl.now{background:#ff9d2e}
+canvas{display:block;margin:auto;background:#fff;border:1px solid var(--line)}
+.textLayer{position:absolute;left:1px;top:1px;overflow:hidden;line-height:1;text-align:initial;transform-origin:0 0;forced-color-adjust:none;-webkit-text-size-adjust:none;text-size-adjust:none;-webkit-user-select:text;user-select:text}
+.textLayer span,.textLayer br{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}
+.textLayer span.markedContent{top:0;height:0}
+.textLayer ::selection{background:rgba(0,90,255,.3)}
+.textLayer br::selection{background:transparent}
+.textLayer .endOfContent{display:block;position:absolute;left:0;right:0;top:100%;bottom:0;z-index:-1;cursor:default;-webkit-user-select:none;user-select:none}
+.textLayer.selecting .endOfContent{top:0}
+iframe{width:100%;height:100%;border:0}
 [hidden]{display:none!important}
+.ob{display:inline-flex;flex:none;align-items:center;justify-content:center;width:15px;height:15px;border-radius:50%;font:600 10px/1 system-ui,sans-serif;vertical-align:-2px}
+.item>.ob{float:right;margin:2px 0 0 6px}#tabs .ob{margin-right:6px}
+.ob.ok{background:var(--mute);color:#fff}.ob.ok::before{content:'✓'}
+.ob.old{border:1.5px solid #9a6b00;color:#9a6b00}.ob.old::before{content:'↻'}
+.ob.busy{border:2px solid var(--line);border-top-color:var(--blue);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.ob.busy{animation:none}}
+@media(max-width:760px){#body{flex-direction:column}}
+aside{width:var(--sw,320px);position:relative;background:#f8fafd}
+.nosb aside{display:none}
+#burger{background:transparent;border:0;color:#fff;padding:6px;display:flex}
+#side{gap:2px;padding:8px 6px 4px;border:0}
+#side button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px;border:0;background:none;font-size:12px;min-width:0}
+#side .ic{width:52px;height:28px;padding:5px 17px;border-radius:14px}
+#side button:hover .ic{background:#e9eef6}#side .on .ic{background:#c2e7ff}
+.ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#5f6368}
+.ic.folder{fill:currentColor}.ic.pdf{color:#d93025}.ic.doc{color:#0b57d0}.ic.slides{color:#b06000}.ic.sheet{color:#188038}
+.panel{padding:6px 8px 16px}
+aside .row{gap:2px;border-radius:20px}
+aside .item{position:relative;border-radius:20px;padding:8px 10px 8px 42px;min-width:0}
+aside .item:hover,aside .panel>.row:hover{background:#e9eef6}
+aside .item.cur{background:#c2e7ff}
+aside .item>.ic{position:absolute;left:14px;top:9px}
+aside .item small{font-size:12px}
+aside .item.dir{padding-left:52px;font-weight:500}
+aside .item.dir>.ic{left:28px}
+aside .item.dir>.chev{left:6px;width:16px;transition:transform .15s}
+aside .item.open>.chev{transform:rotate(90deg)}
+aside .kids{margin-left:14px;padding:0;border:0}
+aside .row>button:not(.item){border:0;background:none;border-radius:16px;min-width:32px;height:32px;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;color:var(--mute)}
+aside .row>button:not(.item):hover{background:#d3dbe5;color:var(--ink)}
+aside .row>input[type=checkbox]{order:5;width:16px;height:16px;margin:0 8px 0 4px;flex:none;accent-color:#0b57d0;cursor:pointer}
+aside .off>.item{text-decoration:none;opacity:.5}
+#marks>button{border-radius:18px;padding:7px 16px;margin:2px 0 8px;box-shadow:0 1px 3px #0002;border:0}
+#grip{position:absolute;top:0;bottom:0;right:-3px;width:7px;cursor:col-resize;touch-action:none;z-index:3}
+#grip:hover,#grip:focus-visible{background:#0b57d055}
+@media(hover:hover){
+aside .tree-row>input:checked{opacity:0}
+aside .tree-row:hover>input:checked,aside .tree-row:focus-within>input:checked{opacity:1}
+}
+@media(max-width:760px){#body{position:relative}aside{position:absolute;z-index:4;top:0;bottom:0;left:0;height:auto;width:min(340px,88%);border:0;box-shadow:4px 0 20px #0004}#grip{display:none}}
+@media(prefers-reduced-motion:reduce){.chev{transition:none!important}}
+header{background:#fff;color:var(--ink);border-bottom:1px solid var(--line);gap:12px;padding:10px 16px}
+header b{margin:0;font-size:18px;white-space:nowrap}
+#burger{color:var(--ink);border-radius:50%;padding:8px}#burger:hover{background:#e9eef6}
+.logo{width:34px;height:34px;border-radius:10px;background:#0b57d0;display:flex;align-items:center;justify-content:center;flex:none}
+.logo svg{width:22px;height:22px;fill:#fff}
+.search{flex:1 1 220px;max-width:720px;margin:0 auto;display:flex;align-items:center;gap:4px;background:#e9eef6;border-radius:24px;padding:3px 10px 3px 6px;border:1px solid transparent}
+.search:focus-within{background:#fff;border-color:#0b57d0;box-shadow:0 1px 6px #0002}
+.search button{border:0;background:none;padding:8px;border-radius:50%;display:flex}
+header #q{flex:1;width:auto;min-width:0;border:0;background:none;outline:0;padding:8px 0;font-size:15px}
+#side{flex:none;width:72px;flex-direction:column;align-items:stretch;gap:12px;padding:12px 4px;background:#f8fafd;border:0;border-right:1px solid var(--line);overflow-y:auto}
+#side button{flex:none;font-size:11px}
+#side .on{font-weight:600}
+#refresh{margin-top:auto}
+#heading{margin:0;padding:14px 18px 6px;font-size:16px;font-weight:600}
+#modes{display:flex;gap:6px;padding:2px 16px 6px}
+#modes button{border-radius:16px;padding:4px 12px;font-size:12px}
+#modes .on{background:#c2e7ff;border-color:#c2e7ff;font-weight:600}
+@media(max-width:760px){#body{flex-direction:row}#side{width:60px}aside{left:60px;width:min(320px,calc(100% - 60px))}header b{font-size:16px}}
+.hits{margin:0 0 8px 20px;padding-left:8px;border-left:2px solid var(--line);color:var(--mute);font-size:12px}
+.hit{display:block;width:100%;text-align:left;margin:4px 0;padding:6px 8px;font-size:12px;overflow-wrap:anywhere}
+.hit small{display:block;font-weight:600}.hit mark{background:#ffe14d;color:inherit}
+.more{font-size:12px;padding:4px 10px;border-radius:14px}.count{padding:2px 0}.end{height:1px}
+#tools{position:relative;flex-wrap:nowrap;gap:4px;padding:4px 6px;background:var(--panel);border-bottom:1px solid var(--line)}
+#tools button,#tools input{padding:4px 8px;min-height:34px}
+#peek,#more,#findPrev,#findGo,#star{border:0;background:none;min-width:34px;flex:none}
+#star{font-size:20px;line-height:1}
+#pdfTools{flex:1;min-width:0;gap:4px}
+#page{width:78px;flex:none}#total{white-space:nowrap;color:var(--mute);font-size:12px}
+#find{flex:1;min-width:0;width:0}
+#menu{position:absolute;right:6px;top:100%;z-index:6;width:230px;max-height:70vh;overflow:auto;display:flex;flex-direction:column;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003}
+#menu button{border:0;text-align:left;flex:none}#menu button:hover{background:var(--bg)}
+.pair{display:flex}.pair button{flex:1}
+#switch{position:relative;flex:none;background:var(--panel);border-bottom:1px solid var(--line)}
+#current{display:flex;align-items:center;gap:8px;width:100%;border:0;border-radius:0;padding:6px 10px;text-align:left}
+#doc{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600;font-size:13px}
+#count{border:1.5px solid var(--ink);border-radius:6px;padding:0 6px;font-size:12px;white-space:nowrap}
+#tabs{display:block;position:absolute;left:0;right:0;top:100%;z-index:7;max-height:60vh;overflow:auto;padding:6px;border:1px solid var(--line);border-radius:0 0 12px 12px;box-shadow:0 8px 24px #0003}
+#tabs .row{border-radius:8px}#tabs .row.on{background:#c2e7ff}
+#tabs button{border:0;border-radius:8px;background:none;white-space:normal}
+#tabs .name{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere;padding:10px 8px}
+#tabs .row.on .name{font-weight:600}
+body.reading.nosb header,body.reading.nosb #side{display:none}
+body.reading #view{padding:6px}
+.group{margin:4px 0 10px}
+.gname{display:flex;gap:6px;align-items:flex-start;padding:4px 8px;font-size:12px;font-weight:600;color:var(--mute)}
+.gname>span:last-child{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.gname.cur{color:#0b57d0}
+.gname .ob{margin-top:1px}
+aside .row.bmk{gap:0;border-radius:8px;margin:1px 0}
+aside .row.bmk:hover{background:#e9eef6}
+aside .row.bmk>.item{display:flex;align-items:baseline;gap:8px;padding:6px 8px 6px 26px;border-radius:8px;background:none}
+.bmk .label{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.bmk .pno{flex:none;font-size:12px;color:var(--mute)}
+.acts{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;padding:2px 4px 6px}
+.acts:empty{display:none}
+.acts button,.acts select{font-size:12px;padding:4px 10px;max-width:100%}
+@media(max-width:480px){#total{display:none}}
+.adds{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}.adds button{border-radius:18px}
+#msg a{margin-left:6px}
+/* Left rail */
+#side button{gap:3px;color:var(--mute);font-weight:500}
+#side .ic{width:40px;height:40px;padding:10px;border-radius:11px;color:inherit;transition:background .15s,color .15s}
+#side button:hover .ic{background:#e3ebf7;color:#0b57d0}
+#side .on{color:#0b57d0}
+#side .on .ic,#side .on:hover .ic{background:#0b57d0;color:#fff;box-shadow:0 2px 6px #0b57d055}
+/* Toolbar: compact find box */
+#find{flex:0 1 210px;border-radius:18px;background:#e9eef6;border-color:transparent;padding:4px 12px}
+#find:focus{background:#fff;border-color:#0b57d0}
+#star{margin-left:auto}
+/* Icon menu */
+#menu{width:288px;max-width:calc(100vw - 16px);max-height:75vh;padding:10px;border-radius:16px;gap:4px}
+#menu h3{margin:2px 4px;font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
+#menu h3+.grid{margin-bottom:6px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.grid.three{grid-template-columns:repeat(3,1fr)}
+#menu .grid button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 2px;border:0;border-radius:12px;text-align:center;font-size:11px;line-height:1.2;min-width:0}
+#menu .grid button:hover{background:#e9eef6}
+#menu .grid button.on,#menu .grid button.on .ic{background:#c2e7ff;color:#06375f}
+#menu .grid .ic{width:20px;height:20px}
+/* Floating page and zoom bar */
+main{position:relative}
+#view{scrollbar-gutter:stable}
+body.reading #view{padding-bottom:70px}
+#float{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:2px;padding:4px;background:#1f2d38ee;border-radius:28px;box-shadow:0 4px 16px #0004;white-space:nowrap;transition:opacity .3s}
+#float button{display:flex;align-items:center;justify-content:center;gap:4px;min-width:38px;height:38px;padding:0;border:0;border-radius:20px;background:none;color:#fff}
+#float button:hover{background:#ffffff26}
+#float button:disabled{opacity:.35;cursor:default;background:none}
+#float .ic{color:inherit}
+#float #reset{min-width:72px;font-size:12px;font-variant-numeric:tabular-nums}
+#float #reset .ic{width:14px;height:14px}
+#float i{width:1px;height:20px;background:#ffffff40;margin:0 3px}
+#float.idle{opacity:.3}
+#float.idle:hover,#float.idle:focus-within{opacity:1}
+@media(prefers-reduced-motion:reduce){#float,#side .ic{transition:none}}
+.devhead{display:flex;align-items:center;gap:6px;padding:2px 8px 6px;font-weight:600}.devhead span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.devhead button{font-size:12px;padding:3px 10px;border-radius:14px;font-weight:400}
+/* Reflow view */
+.pg.flow{max-width:760px;padding:16px;line-height:1.6;overflow:hidden;-webkit-user-select:text;user-select:text;overflow-wrap:anywhere}
+.flow p{margin:0 0 .7em}.flow p.in{padding-left:1.4em}
+.fig{margin:8px 0 14px;overflow-x:auto;cursor:zoom-in}
+.fig img{display:block;max-width:100%;height:auto;margin:auto}
+.fig.big{cursor:zoom-out}.fig.big img{max-width:none;min-width:200%}
+body.reading{touch-action:pan-x pan-y}
+#down,#drive,#offline,aside .tree-row>button:not(.item){display:none!important}
+#allow{margin:0 12px 8px}body.reading.nosb header{display:none}
 </style>
 </head>
 <body>
+<header>
+  <button id="burger" aria-label="Show or hide sidebar"></button>
+  <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0v5l-8 5v2l8-2.5v5.5l-2 1.5V22l3.500-1 3.500 1v-2l-2-1.500V13z"/></svg></span>
+  <b>Device files</b>
+  <div class="search"><button id="go" aria-label="Search"></button><input id="q" type="search" placeholder="Search documents" aria-label="Search documents"></div>
+  <button id="folder">Choose folder</button>
+</header>
+
+<div id="body">
+<nav id="side" aria-label="Sections"><button data-p="tree" class="on">Files</button><button data-p="results">Search</button><button data-p="marks">Bookmarks</button><button id="refresh" title="Refresh index">Refresh</button></nav>
 <aside>
-  <header><h1 id="name">Device files</h1><button id="pick">Choose folder</button></header>
+  <h2 id="heading">Files</h2>
+  <div id="modes" hidden><button data-m="1" class="on">Inside files</button><button data-m="">File names</button><select id="mode" hidden><option value="1"></option><option value=""></option></select></div>
   <button id="allow" hidden></button>
-  <div id="list"></div>
+  <div id="tree" class="panel"><div class="note">Choose a folder to see its PDFs.</div></div>
+  <div id="results" class="panel" hidden><div class="note">Search by file name or by words inside files.</div></div>
+  <div id="marks" class="panel" hidden></div>
+  <div id="saved" class="panel" hidden></div>
+  <div id="device" class="panel" hidden>
+    <div class="adds"><button id="addFolder">Choose folder</button><button id="addFiles">Add files</button></div>
+    <input id="pickFiles" type="file" accept="application/pdf,.pdf" multiple hidden><input id="pickFolder" type="file" webkitdirectory multiple hidden>
+    <div id="local"></div>
+  </div>
+  <div id="grip" role="separator" aria-orientation="vertical" aria-label="Resize sidebar" tabindex="0"></div>
 </aside>
-<main><p id="msg">Choose a folder. It stays listed here and updates by itself. Nothing is uploaded.</p><iframe id="view" title="PDF" hidden></iframe></main>
+<main>
+  <div id="switch" hidden>
+    <button id="current" aria-expanded="false"><span id="doc"></span><b id="count"></b></button>
+    <div id="tabs" hidden></div>
+  </div>
+  <div id="tools" hidden>
+    <button id="peek" aria-label="Show library and search">☰</button>
+    <span id="pdfTools" class="row">
+      <input id="page" type="number" min="1" aria-label="Page"><span id="total"></span>
+      <input id="find" placeholder="Find in this PDF"><button id="findPrev" aria-label="Find previous" title="Previous match">↑</button><button id="findGo" aria-label="Find next" title="Next match">↓</button><button id="star" aria-label="Bookmark this page" title="Bookmark this page">☆</button>
+    </span>
+    <button id="more" aria-label="More actions" aria-expanded="false">⋮</button>
+    <div id="menu" hidden>
+      <h3>View</h3>
+      <div class="grid" id="fits">
+        <button id="fit_actual" data-icon="actual" data-fit="actual"><span>Actual size</span></button>
+        <button id="fit_width" data-icon="width" data-fit="width"><span>Fit width</span></button>
+        <button id="fit_page" data-icon="page" data-fit="page"><span>Fit page</span></button>
+        <button id="fit_visible" data-icon="visible" data-fit="visible"><span>Fit visible</span></button>
+      </div>
+      <h3>Reflow</h3>
+      <div class="grid three">
+        <button id="flow_all" data-icon="reflow" data-fit="all" title="Everything on the page, re-wrapped"><span>All</span></button>
+        <button id="flow_clean" data-icon="clean" data-fit="clean" title="Without header, footer and page numbers"><span>Clean</span></button>
+        <button id="flow_smart" data-icon="smart" data-fit="smart" title="Without header and footer; tables and figures as printed"><span>Smart</span></button>
+      </div>
+      <h3>Document</h3>
+      <div class="grid three">
+        <button id="chapters" data-icon="chapters"><span>Chapters</span></button>
+        <button id="mark" data-icon="marks"><span>Bookmark</span></button>
+        <button id="offline" data-icon="saved"><span>Offline</span></button>
+        <button id="down" data-icon="down"><span>Download</span></button>
+        <button id="drive" data-icon="drive"><span>Drive</span></button>
+        <button id="close" data-icon="close"><span>Close</span></button>
+      </div>
+    </div>
+  </div>
+  <div id="msg" role="status"></div>
+  <div id="jobs" role="status"></div>
+  <div id="sync" role="status"></div>
+  <div id="markForm"></div>
+  <div id="view"><div class="note">Choose a PDF from your folder. Untick a folder to leave it out of searches.</div></div>
+  <div id="float" role="toolbar" aria-label="Page and zoom" hidden>
+    <button id="prev" data-icon="prev" aria-label="Previous page" title="Previous page"></button><i></i>
+    <button id="out" data-icon="zout" aria-label="Zoom out" title="Zoom out"></button>
+    <button id="reset" data-icon="reset" title="Reset to fit width"><span id="pct">100%</span></button>
+    <button id="in" data-icon="zin" aria-label="Zoom in" title="Zoom in"></button><i></i>
+    <button id="next" data-icon="chev" aria-label="Next page" title="Next page"></button>
+  </div>
+</main>
+</div>
 <script>
 const $ = id => document.getElementById(id);
-const open = new Set();
-let root = null, current = null, url = '', stamp = '', listing = '', scanning = false;
-const db = new Promise((ok, no) => {
-  const r = indexedDB.open('device-files', 1);
-  r.onupgradeneeded = () => r.result.createObjectStore('kv');
-  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
-});
-async function store(key, value) {
-  const s = (await db).transaction('kv', value === undefined ? 'readonly' : 'readwrite').objectStore('kv');
-  return new Promise(ok => {
-    const r = value === undefined ? s.get(key) : s.put(value, key);
-    r.onsuccess = () => ok(r.result); r.onerror = () => ok();
-  });
-}
-const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
-// Reads the top folder and any folders you have opened.
-async function read(dir, path) {
-  const dirs = [], files = [];
-  for await (const h of dir.values()) {
-    if (h.kind === 'file') { if (/\.pdf$/i.test(h.name)) files.push({ name: h.name, path: path + h.name, handle: h }); continue; }
-    const d = { name: h.name, path: path + h.name + '/', handle: h };
-    if (open.has(d.path)) d.kids = await read(h, d.path).catch(() => null);
-    dirs.push(d);
-  }
-  return { dirs: dirs.sort(byName), files: files.sort(byName) };
-}
-function item(parent, text, cls, path, fn) {
-  const b = document.createElement('button');
-  b.className = 'item ' + cls; b.dataset.path = path; b.onclick = fn;
-  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (cls === 'dir' ? 'M3 6h6l2 2h10v11H3z' : 'M6 3h9l4 4v14H6zM15 3v4h4') + '"/></svg>';
-  b.append(text); parent.append(b); return b;
-}
-function draw(parent, level) {
-  level.dirs.forEach(d => {
-    item(parent, d.name, 'dir', d.path, () => { open.has(d.path) ? open.delete(d.path) : open.add(d.path); scan(); })
-      .setAttribute('aria-expanded', open.has(d.path));
-    if (!d.kids) return;
-    const box = document.createElement('div'); box.className = 'kids'; parent.append(box); draw(box, d.kids);
-  });
-  level.files.forEach(f => item(parent, f.name, 'file', f.path, () => show(f)));
-}
-const mark = () => document.querySelectorAll('.file').forEach(b => b.classList.toggle('cur', !!current && b.dataset.path === current.path));
-const names = l => [l.dirs.map(d => [d.path, d.kids ? names(d.kids) : 0]), l.files.map(f => f.path)];
-const say = t => $('msg').textContent = t;
-let again = false;
-// Redraws only when something has changed, and reloads the open PDF if it was edited.
-async function scan() {
-  if (!root) return;
-  if (scanning) { again = true; return; }
-  scanning = true;
-  try {
-    if (await root.queryPermission({ mode: 'read' }) !== 'granted') return ask();
-    $('allow').hidden = true;
-    const tree = await read(root, ''), now = JSON.stringify([names(tree), [...open]]);
-    if (now !== listing) {
-      listing = now; const at = $('list').scrollTop, box = document.createDocumentFragment();
-      draw(box, tree); if (!box.childNodes.length) box.append('No PDF files in this folder.');
-      $('list').replaceChildren(box); $('list').scrollTop = at; mark();
+let tabs = [], cur = null, off = new Set(), drawing = 0;
+const say = t => $('msg').textContent = t || '';
+// PDF reading runs in a background worker so the screen stays responsive.
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem('dev:' + k)) ?? d; } catch (e) { return d; } };
+const keepLocal = (k, v) => { try { localStorage.setItem('dev:' + k, JSON.stringify(v)); } catch (e) {} };
+// Everything below stands in for the Drive script: it works on the chosen folder.
+let root = null, scanning = null;
+const handles = new Map(), stampsNow = new Map();
+let opened; const folderReady = new Promise(ok => opened = ok);
+const get = k => load('dev:data:' + k, []);
+const put = (k, v) => localStorage.setItem('dev:data:' + k, JSON.stringify(v));
+async function scanFolder() {
+  root = root || await store('root');
+  if (!root) throw new Error('Choose a folder to begin.');
+  if (await root.queryPermission({ mode: 'read' }) !== 'granted') { askAccess(); throw new Error('Allow access to see your files.'); }
+  const folders = [['d:', '', -1]], list = [], found = new Map(), changed = [];
+  async function walk(dir, path, at) {
+    for await (const h of dir.values()) {
+      if (h.kind === 'directory') {
+        const i = folders.push(['d:' + path + h.name, h.name, at]) - 1;
+        await walk(h, path + h.name + '/', i).catch(() => {});
+      } else if (/\.pdf$/i.test(h.name)) {
+        const file = await h.getFile().catch(() => null); if (!file) continue;
+        const id = 'local_' + path + h.name, stamp = file.lastModified + ':' + file.size;
+        found.set(id, h); list.push([id, h.name, at, 1, stamp, file.size]);
+        if (stampsNow.has(id) && stampsNow.get(id) !== stamp) changed.push(id);
+        stampsNow.set(id, stamp);
+      }
     }
-    if (current) await load();
-  } catch (e) {
-    listing = ''; $('list').textContent = ''; say('This folder can no longer be read. It may have been moved or renamed. Choose it again.');
-  } finally {
-    scanning = false;
-    if (again) { again = false; scan(); }
   }
+  await walk(root, '', 0);
+  handles.clear(); found.forEach((h, id) => handles.set(id, h));
+  opened(); $('allow').hidden = true; $('folder').textContent = 'Change folder'; $('folder').title = root.name;
+  setTimeout(() => changed.forEach(reload));
+  return JSON.stringify({ folders, files: list });
 }
-async function load() {
-  const target = current;
-  try {
-    const file = await target.handle.getFile(), now = target.path + file.lastModified + ':' + file.size;
-    if (current !== target || now === stamp) return;
-    stamp = now; URL.revokeObjectURL(url);
-    url = URL.createObjectURL(new Blob([file], { type: 'application/pdf' }));
-    // A new frame each time keeps reloads out of the Back button history.
-    const view = $('view').cloneNode(); view.src = url; view.hidden = false; $('view').replaceWith(view);
-    say('');
-  } catch (e) {
-    if (current !== target) return;
-    stamp = ''; $('view').hidden = true; say(target.name + ' is no longer in the folder.');
-  }
-}
-async function show(f) {
-  current = { name: f.name, path: f.path, handle: f.handle }; mark();
-  await store('file', current); await load();
-}
-function ask() {
-  listing = ''; $('list').textContent = '';
+const getIndex = () => scanning || (scanning = scanFolder().finally(() => scanning = null));
+function askAccess() {
   $('allow').textContent = 'Show files in ' + root.name; $('allow').hidden = false;
 }
-$('allow').onclick = async () => { if (await root.requestPermission({ mode: 'read' }) === 'granted') scan(); };
-$('pick').onclick = async () => {
+async function searchInside(raw) {
+  const phrase = raw.replace(/"/g, '').replace(/\s+/g, ' ').toLowerCase();
+  const words = /^".+"$/.test(raw) ? [phrase] : phrase.split(' ');
+  const hits = [], line = el('div', $('jobs')); let n = 0;
+  try {
+    for (const f of [...files]) {
+      if ($('q').value.trim() !== raw) break;
+      line.textContent = 'Reading PDFs: ' + (++n) + ' of ' + files.length;
+      const pages = await pageTexts(f).catch(() => null); if (!pages) continue;
+      const text = pages.join(' ').toLowerCase();
+      if (words.every(w => text.includes(w))) hits.push(f.id);
+    }
+  } finally { line.remove(); }
+  return hits;
+}
+const LOCAL = {
+  start: () => ({ excluded: get('excluded'), marks: get('marks'), bmFolders: get('folders') }),
+  getIndex, refreshIndex: getIndex, searchInside,
+  setExcluded: v => put('excluded', v), saveBookmarkFolders: v => put('folders', v),
+  addBookmark: b => put('marks', get('marks').filter(x => x.key !== b.key).concat(b)),
+  deleteBookmark: k => put('marks', get('marks').filter(x => x.key !== k)),
+  moveBookmarks: moves => put('marks', get('marks').map(x => { const m = moves.find(m => m.key === x.key); return m ? { ...x, folder: m.folder } : x; }))
+};
+const call = async (name, arg) => LOCAL[name](arg);
+function server(name, arg, ok, fail) {
+  call(name, arg).then(ok, e => { say(e.message); if (fail) fail(e); });
+}
+// Changes are kept on this device until the server confirms them, and sent in order.
+let outbox = load('outbox', []), sending = false, ready = false, retryIn = 2000, retryTimer = 0, syncError = '';
+function queue(name, arg) {
+  // Only the newest copy of a whole list needs sending.
+  if (name === 'setExcluded' || name === 'saveBookmarkFolders') outbox = outbox.filter((o, i) => o.name !== name || (i === 0 && sending));
+  outbox.push({ name, arg: JSON.parse(JSON.stringify(arg)) });
+  keepLocal('outbox', outbox); pump();
+}
+function pump() {
+  if (!ready || sending || !outbox.length) return syncStatus();
+  clearTimeout(retryTimer); sending = true; syncStatus();
+  const op = outbox[0];
+  const next = () => { outbox = outbox.filter(o => o !== op); keepLocal('outbox', outbox); };
+  call(op.name, op.arg).then(() => { next(); sending = false; syncError = ''; retryIn = 2000; pump(); }, e => {
+    sending = false; syncError = e.message; syncStatus();
+    retryTimer = setTimeout(pump, retryIn); retryIn = Math.min(retryIn * 2, 60000);
+  });
+}
+function syncStatus() {
+  const box = $('sync'), n = outbox.length;
+  box.textContent = !n ? '' : (syncError ? n + ' change(s) saved on this device, not yet in your account: ' + syncError + ' ' : 'Syncing ' + n + ' change(s)…');
+  if (!n || !syncError) return;
+  el('button', box, '', 'Retry now').onclick = () => { syncError = ''; pump(); };
+  el('button', box, '', 'Discard this change').onclick = () => {
+    if (sending) return;
+    outbox.shift(); keepLocal('outbox', outbox); syncError = ''; pump();
+  };
+}
+window.addEventListener('online', () => pump());
+// Downloads wait in line, two at a time. A document you open goes ahead of folder saving.
+const jobs = [], waiting = new Map();
+let slots = 0, bulk = 0;
+function fetchPdf(id, urgent) {
+  let j = waiting.get(id);
+  if (j) { if (urgent) j.urgent = true; runJobs(); return j.promise; }
+  j = { id, urgent };
+  j.promise = new Promise((ok, no) => { j.ok = ok; j.no = no; });
+  waiting.set(id, j); jobs.push(j); busy.add(id); badges(); runJobs();
+  return j.promise;
+}
+function runJobs() {
+  while (slots < 2 && jobs.length) {
+    let i = jobs.findIndex(j => j.urgent);
+    if (i < 0) { if (bulk) return; i = 0; }
+    const j = jobs.splice(i, 1)[0], low = !j.urgent;
+    slots++; if (low) bulk++;
+    call('getPdf', j.id, 360000).then(j.ok, j.no).finally(() => {
+      slots--; if (low) bulk--; waiting.delete(j.id); busy.delete(j.id); badges(); runJobs();
+    });
+  }
+}
+function el(tag, parent, cls, text) {
+  const e = document.createElement(tag); e.className = cls || ''; e.textContent = text || '';
+  parent.append(e); return e;
+}
+const ICONS = {
+  menu: 'M4 6h16M4 12h16M4 18h16', chev: 'M9 6l6 6-6 6',
+  folder: 'M3 6h6l2 2h10v11H3z', pdf: 'M6 3h9l4 4v14H6zM15 3v4h4M9 13h7M9 17h7',
+  doc: 'M6 3h9l4 4v14H6zM15 3v4h4M9 11h7M9 14h7M9 17h4',
+  slides: 'M3 5h18v12H3zM12 17v4M8 21h8',
+  sheet: 'M5 3h14v18H5zM5 9h14M5 15h14M11 9v12', tree: 'M3 6h6l2 2h10v11H3z',
+  refresh: 'M20 11a8 8 0 1 0-2 6M20 4v7h-7',
+  results: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5', marks: 'M7 3h10v18l-5-4-5 4z',
+  saved: 'M12 4v11M7 11l5 5 5-5M5 20h14', device: 'M4 5h16v11H4zM2 20h20',
+  prev: 'M15 6l-6 6 6 6', zin: 'M12 5v14M5 12h14', zout: 'M5 12h14', reset: 'M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5',
+  actual: 'M3 5h18v14H3zM7 10l2-1v6M15 10l2-1v6M12 10v.01M12 14v.01', width: 'M3 5v14M21 5v14M7 12h10M10 9l-3 3 3 3M14 9l3 3-3 3',
+  page: 'M5 3h14v18H5zM12 7v10M9 10l3-3 3 3M9 14l3 3 3-3', visible: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 10h8M8 14h8',
+  reflow: 'M4 6h16M4 12h13a3 3 0 0 1 0 6h-4M15 16l-2 2 2 2M4 18h5',
+  clean: 'M4 4h16M4 20h16M6 9h12M6 12h12M6 15h8', smart: 'M4 5h16M4 9h16M4 13h16v7H4zM12 13v7',
+  chapters: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', down: 'M12 3v10M8 9l4 4 4-4M4 15v5h16v-5',
+  drive: 'M14 4h6v6M20 4l-9 9M19 13v7H4V6h7', close: 'M6 6l12 12M18 6L6 18'
+};
+function icon(parent, name) {
+  const ns = 'http://www.w3.org/2000/svg', g = document.createElementNS(ns, 'svg'), d = document.createElementNS(ns, 'path');
+  g.setAttribute('viewBox', '0 0 24 24'); g.setAttribute('class', 'ic ' + name); g.setAttribute('aria-hidden', 'true');
+  d.setAttribute('d', ICONS[name]); g.append(d); parent.prepend(g); return g;
+}
+function fileButton(parent, id, pdf, text, sub, fn) {
+  const b = button(parent, text, sub, fn); b.dataset.id = id; icon(b, pdf ? ICON_OF[kinds.get(id)] || 'pdf' : 'sheet'); return b;
+}
+function button(parent, text, sub, fn) {
+  const b = el('button', parent, 'item', text);
+  if (sub) el('small', b, '', sub);
+  b.onclick = fn; return b;
+}
+function panel(name) {
+  $('heading').textContent = { tree: 'Files', results: 'Results', marks: 'Bookmarks', saved: 'Saved offline', device: 'On this device' }[name];
+  $('modes').hidden = name !== 'results';
+  document.querySelectorAll('.panel').forEach(p => p.hidden = p.id !== name);
+  document.querySelectorAll('#side button').forEach(b => b.className = b.dataset.p === name ? 'on' : '');
+}
+// Local store on this device: the index and PDFs already opened.
+const dbp = new Promise(ok => {
+  setTimeout(() => ok(null), 8000);   // a phone waking the app can take several seconds
+  try {
+    const r = indexedDB.open('device-files', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('kv');
+    r.onsuccess = () => ok(r.result); r.onerror = () => ok(null);
+  } catch (e) { ok(null); }
+});
+try { navigator.storage.persist().catch(() => {}); } catch (e) {}
+async function store(key, value) {
+  const db = await dbp; if (!db) return;
+  return new Promise(ok => {
+    try {
+      const s = db.transaction('kv', value === undefined ? 'readonly' : 'readwrite').objectStore('kv');
+      const r = value === undefined ? s.get(key) : s.put(value, key);
+      r.onsuccess = () => ok(r.result); r.onerror = () => ok();
+    } catch (e) { ok(); }
+  });
+}
+let folders = [], files = [], saved = {}, stamps = {}, kinds = new Map();
+const TYPES = { 1: 'PDF', 2: 'Word', 3: 'PowerPoint', 4: 'Google Doc', 5: 'Google Slides' };
+const ICON_OF = { 2: 'doc', 4: 'doc', 3: 'slides', 5: 'slides' };
+// Converted files are checked by the script, after conversion.
+const fits = () => true;
+const busy = new Set();
+// Offline indicator: '' not saved, 'ok' saved, 'old' Drive has a newer version, 'busy' saving.
+function state(id) {
+  if (busy.has(id)) return 'busy';
+  if (!saved[id]) return '';
+  const f = files.find(x => x.id === id);
+  return f && stamps[id] && f.modified !== stamps[id] ? 'old' : 'ok';
+}
+function folderState(i) {
+  const list = inFolder(i).filter(fits), s = list.map(f => state(f.id));
+  if (s.includes('busy')) return 'busy';
+  if (!s.length || s.includes('')) return '';
+  return s.includes('old') ? 'old' : 'ok';
+}
+const tips = { ok: 'Available offline', old: 'Saved copy is older than the one in Drive', busy: 'Saving for offline' };
+function badges() {
+  document.querySelectorAll('aside [data-id]').forEach(b => b.classList.toggle('cur', !!cur && b.dataset.id === cur.id));
+  document.querySelectorAll('[data-doc]').forEach(h => h.classList.toggle('cur', !!cur && h.dataset.doc === cur.id));
+  document.querySelectorAll('[data-file],[data-folder]').forEach(b => {
+    const s = b.dataset.file ? state(b.dataset.file) : folderState(+b.dataset.folder);
+    b.className = 'ob ' + s; b.hidden = !s; b.title = tips[s] || '';
+    b.setAttribute('role', 'img'); b.setAttribute('aria-label', b.title);
+  });
+  const s = cur ? state(cur.id) : '', o = $('offline'), mine = !!cur && isLocal(cur.id);
+  $('drive').hidden = mine;
+  o.hidden = !cur || !cur.pdf || mine; o.disabled = s === 'busy';
+  o.querySelector('span').textContent = { ok: 'Saved ✓', old: 'Update', busy: 'Saving…' }[s] || 'Offline';
+  o.classList.toggle('on', s === 'ok');
+  o.title = { ok: 'Available offline. Select to remove the copy from this device', old: 'Update offline copy' }[s] || 'Make available offline';
+}
+function badge(parent, key, value) {
+  const b = el('span', parent); b.dataset[key] = value; parent.prepend(b); return b;
+}
+async function drop(id) {
+  await store('pdf_' + id, null); await store('txt_' + id, null); texts.delete(id); delete saved[id]; delete stamps[id];
+  await store('saved', saved); await store('stamps', stamps); showSaved();
+}
+async function keep(f, stamp, data) {
+  if (!await store('pdf_' + f.id, { stamp, data })) return false;
+  saved[f.id] = f.name; stamps[f.id] = stamp;
+  await store('saved', saved); await store('stamps', stamps); showSaved(); return true;
+}
+const isLocal = id => id.indexOf('local_') === 0;
+// The top search box also narrows the Bookmarks, Saved and Device lists.
+function filterWords() {
+  const raw = $('q').value.trim(), phrase = raw.replace(/"/g, '').replace(/\s+/g, ' ').toLowerCase();
+  return phrase.length < 2 ? [] : /^".+"$/.test(raw) ? [phrase] : phrase.split(' ');
+}
+const passes = text => filterWords().every(w => text.toLowerCase().includes(w));
+const onList = () => ['marks', 'saved', 'device'].some(id => !$(id).hidden);
+const noMatch = (box, what) => el('div', box, 'note', 'No ' + what + ' match "' + $('q').value.trim() + '".');
+function filterLists() { showMarks(bm); showSaved(); drawDevice(); }
+function showSaved() {
+  const box = $('saved'); box.textContent = '';
+  const all = Object.keys(saved).filter(id => !isLocal(id)), ids = all.filter(id => passes(saved[id])).sort((a, b) => saved[a].localeCompare(saved[b], undefined, { numeric: true }));
+  if (!all.length) el('div', box, 'note', 'PDFs you open or save are listed here.');
+  else if (!ids.length) noMatch(box, 'saved files');
+  ids.forEach(id => {
+    const row = el('div', box, 'row');
+    badge(fileButton(row, id, true, saved[id], '', () => openDoc({ id, name: saved[id], pdf: true })), 'file', id);
+    const x = el('button', row, '', '✕'); x.title = 'Remove from this app'; x.onclick = () => drop(id);
+  });
+  badges();
+}
+// The Device section: the chosen folder is remembered, with a copy of its PDFs for next time.
+let device = { name: '', files: [] }, copying = 0;
+const picked = new Map(), devOpen = new Set();
+const LIMIT = 100 * 1024 * 1024;
+const deviceId = f => 'local_' + f.size + '_' + encodeURIComponent(f.name);
+function drawDevice() {
+  const box = $('local'); box.textContent = '';
+  $('addFolder').textContent = device.name ? 'Change folder' : 'Choose folder';
+  if (device.name) {
+    const head = el('div', box, 'devhead'); el('span', head, '', device.name);
+    el('button', head, '', 'Remove').onclick = () => setDevice('', device.files.filter(f => f.loose));
+  }
+  if (!device.files.length) el('div', box, 'note', device.name ? 'No PDF files in this folder.' : 'Choose a folder on this phone, tablet or computer. It stays listed here and nothing is uploaded.');
+  else if (filterWords().length) {
+    const found = device.files.filter(f => passes(f.path + ' ' + f.name)).sort(byName);
+    if (!found.length) noMatch(box, 'device files');
+    found.forEach(f => deviceRow(box, f, f.path));
+  } else deviceLevel(el('div', box), '');
+  badges();
+}
+function deviceRow(parent, f, sub) {
+  const row = el('div', parent, 'row');
+  fileButton(row, f.id, true, f.name, sub || '', () => openDoc({ id: f.id, name: f.name, pdf: true }));
+  if (!f.loose) return;
+  const x = el('button', row, '', '✕'); x.title = 'Remove from this app';
+  x.onclick = () => setDevice(device.name, device.files.filter(o => o !== f));
+}
+// One level of the folder: its subfolders, then its PDFs. A subfolder is read when you open it.
+function deviceLevel(parent, path) {
+  parent.textContent = '';
+  const dirs = new Set(), here = [];
+  device.files.forEach(f => {
+    if (f.path === path) return here.push(f);
+    if (!path || f.path.startsWith(path + '/')) dirs.add(f.path.slice(path ? path.length + 1 : 0).split('/')[0]);
+  });
+  [...dirs].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).forEach(d => {
+    const full = path ? path + '/' + d : d, row = el('div', parent, 'row'), kids = el('div', parent, 'kids');
+    const name = button(row, d, '', () => {
+      devOpen.has(full) ? devOpen.delete(full) : devOpen.add(full); show();
+    });
+    name.classList.add('dir'); icon(name, 'folder'); icon(name, 'chev');
+    const show = () => {
+      const open = devOpen.has(full);
+      kids.hidden = !open; name.classList.toggle('open', open); name.setAttribute('aria-expanded', open);
+      if (open) { deviceLevel(kids, full); badges(); }
+    };
+    show();
+  });
+  here.sort(byName).forEach(f => deviceRow(parent, f));
+}
+// Replace the list, and clear the copies and tabs of files that are no longer in it.
+async function setDevice(name, list) {
+  const stay = new Set(list.map(f => f.id)), gone = device.files.filter(f => !stay.has(f.id));
+  device = { name, files: list }; drawDevice();
+  await store('device', device);
+  for (const f of gone) {
+    const t = tabs.find(t => t.id === f.id); if (t) closeTab(t);
+    picked.delete(f.id); await store('dev_' + f.id, null); await store('pdf_' + f.id, null);
+  }
+}
+async function copyFiles(list) {
+  const run = ++copying, line = el('div', $('jobs'));
+  let done = 0, failed = 0;
+  for (const f of list) {
+    if (run !== copying) break;
+    line.textContent = 'Keeping files for next time: ' + (++done) + ' of ' + list.length;
+    const file = picked.get(f.id);
+    if (!file) continue;
+    if (file.size > LIMIT || !await store('dev_' + f.id, file)) failed++;
+  }
+  line.remove();
+  if (run === copying && failed) say(failed + ' file(s) could not be kept. They open now, but choose the folder again after restarting.');
+}
+async function addLocal(input, folder) {
+  const chosen = [...input.files].filter(f => /\.pdf$/i.test(f.name)); input.value = '';
+  if (!chosen.length) return say('No PDF files were selected.');
+  await savedReady.catch(() => {});
+  const before = new Map(device.files.map(f => [(f.loose ? '*' : f.path) + '/' + f.name, f]));
+  const changed = [];
+  const list = chosen.map(file => {
+    const parts = (file.webkitRelativePath || file.name).split('/');
+    const f = { id: deviceId(file), name: file.name, path: folder ? parts.slice(1, -1).join('/') : '', modified: file.lastModified };
+    if (!folder) f.loose = true;
+    // A file edited since last time keeps its id, so its bookmarks stay with it.
+    const old = before.get((f.loose ? '*' : f.path) + '/' + f.name);
+    if (old && (!folder || device.name === parts[0])) {
+      f.id = old.id;
+      if (deviceId(file) !== old.id || (old.modified && old.modified !== file.lastModified)) changed.push(f.id);
+    }
+    picked.set(f.id, file); return f;
+  });
+  const fresh = new Set(list.map(f => f.id));
+  const rest = device.files.filter(f => folder ? f.loose && !fresh.has(f.id) : !fresh.has(f.id));
+  const name = folder ? chosen[0].webkitRelativePath.split('/')[0] : device.name;
+  if (folder) devOpen.clear();
+  say('');
+  await setDevice(name, rest.concat(list));
+  // Drop the earlier copy of an edited file before showing the new one.
+  for (const id of changed) { await store('dev_' + id, null); await store('pdf_' + id, null); reload(id); }
+  if (!folder && list.length === 1) openDoc({ id: list[0].id, name: list[0].name, pdf: true });
+  copyFiles(list);
+}
+// The contents of a file in the folder.
+async function deviceData(id) {
+  await folderReady;
+  const h = handles.get(id); if (!h) return null;
+  try { return new Uint8Array(await (await h.getFile()).arrayBuffer()); } catch (e) { return null; }
+}
+// Hand a PDF to the device as a file, without opening Drive.
+async function download(id, name) {
+  const copy = await store('pdf_' + id), meta = files.find(f => f.id === id);
+  let data = isLocal(id) ? await deviceData(id) : (copy && (!meta || copy.stamp === meta.modified) ? copy.data : null);
+  if (!data) {
+    if (isLocal(id)) throw new Error('Choose the folder again from the Device section.');
+    say('Downloading ' + name + '…');
+    data = await fetchPdf(id, true).catch(e => { if (copy) return copy.data; throw e; });
+  }
+  const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], { type: 'application/pdf' }));
+  const file = name.replace(/\.(pdf|docx?|pptx?)$/i, '').replace(/[\\/:*?"<>|]/g, '-') + '.pdf';
+  const link = text => {
+    const a = document.createElement('a'); a.href = url; a.download = file; a.target = '_self'; a.textContent = text; return a;
+  };
+  const a = link(''); document.body.append(a); a.click(); a.remove();
+  say('Download started: ' + file + '.'); $('msg').append(link('Not there? Save it again'));
+  setTimeout(() => URL.revokeObjectURL(url), 300000);
+}
+function inFolder(i) {
+  if (off.has(folders[i].id)) return [];
+  return folders[i].files.filter(f => f.pdf).concat(...folders[i].kids.map(inFolder));
+}
+let folderQueue = Promise.resolve();
+function folderOffline(i) {
+  const all = inFolder(i), list = all.filter(fits), title = folders[i].name, id = folders[i].id;
+  const mb = Math.round(list.reduce((a, f) => a + f.size, 0) / 1048576);
+  say(title + ': ' + list.length + ' documents, ' + mb + ' MB' + (all.length > list.length ? ', ' + (all.length - list.length) + ' over 25 MB left out' : '') + ' ');
+  el('button', $('msg'), '', 'Download to device').onclick = () => {
+    say(title + ' added to the download queue. Allow multiple downloads if your browser asks.');
+    folderQueue = folderQueue.then(() => downloadFolder(title, list)).catch(e => say(e.message));
+  };
+  el('button', $('msg'), '', 'Save in this app').onclick = () => {
+    say(title + ' added to the save queue.');
+    folderQueue = folderQueue.then(() => saveFolder(title, list)).catch(e => say(e.message));
+  };
+}
+async function downloadFolder(title, list) {
+  let done = 0, failed = 0, stop = false;
+  const line = el('div', $('jobs')), text = el('span', line);
+  el('button', line, '', 'Stop').onclick = () => stop = true;
+  for (const f of list) {
+    if (stop) break;
+    text.textContent = title + ': downloading ' + (done + 1) + ' of ' + list.length + ' ';
+    await download(f.id, f.name).catch(() => failed++);
+    done++;
+    // Browsers drop downloads that start all at once.
+    await new Promise(ok => setTimeout(ok, 800));
+  }
+  line.remove();
+  say(title + ': downloaded ' + (done - failed) + ' of ' + list.length + (failed ? '. ' + failed + ' failed.' : '.'));
+}
+async function saveFolder(title, list) {
+  let done = 0, failed = 0, stop = false;
+  const line = el('div', $('jobs')), text = el('span', line);
+  el('button', line, '', 'Stop').onclick = () => stop = true;
+  for (const f of list) {
+    if (stop) break;
+    text.textContent = title + ': saving ' + (done + 1) + ' of ' + list.length + ' ';
+    const old = await store('pdf_' + f.id);
+    if (!old || old.stamp !== f.modified) {
+      const data = await fetchPdf(f.id).catch(() => null);
+      if (!data || !await keep(f, f.modified, data)) failed++;
+    } else { saved[f.id] = f.name; stamps[f.id] = old.stamp; await store('saved', saved); await store('stamps', stamps); }
+    badges(); done++;
+  }
+  line.remove(); showSaved();
+  say(title + ': saved ' + (done - failed) + ' of ' + list.length + (failed ? '. ' + failed + ' failed.' : '.'));
+}
+const skipped = i => i > 0 && (off.has(folders[i].id) || skipped(folders[i].parent));
+const pathOf = i => i > 0 ? (folders[i].parent > 0 ? pathOf(folders[i].parent) + ' / ' : '') + folders[i].name : '';
+const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
+function useIndex(json) {
+  const x = JSON.parse(json);
+  folders = x.folders.map(([id, name, parent]) => ({ id, name, parent, kids: [], files: [] }));
+  folders.forEach((f, i) => { if (i) folders[f.parent].kids.push(i); });
+  const all = x.files.map(([id, name, folder, pdf, modified, size]) => ({ id, name, folder, kind: pdf, pdf: pdf > 0, modified, size }));
+  // Only files the built-in viewer can show.
+  files = all.filter(f => f.pdf && fits(f));
+  kinds = new Map(files.map(f => [f.id, f.kind]));
+  const visible = new Set(files.map(f => f.id)), hidden = new Set(all.filter(f => !visible.has(f.id)).map(f => f.id));
+  tabs = tabs.filter(t => !hidden.has(t.id));
+  if (cur && hidden.has(cur.id)) select(tabs[tabs.length - 1] || null); else drawTabs();
+  files.forEach(f => folders[f.folder].files.push(f));
+  redrawTree(); showSaved();
+  $('refresh').title = 'Read the folder again';
+}
+// Redraw the folder tree without losing your place in it.
+function redrawTree() { level($('tree'), 0); $('tree').scrollTop = scrolls.tree || 0; }
+function fileRow(parent, f, path) {
+  const b = fileButton(parent, f.id, f.pdf, f.name, TYPES[f.kind] + (path ? ' in ' + pathOf(f.folder) : ''), () => openDoc(f));
+  if (f.pdf) badge(b, 'file', f.id);
+}
+const hasFiles = i => folders[i].files.length > 0 || folders[i].kids.some(hasFiles);
+function level(parent, index) {
+  parent.textContent = '';
+  const here = folders[index];
+  here.kids.filter(hasFiles).map(i => Object.assign({ i }, folders[i])).sort(byName).forEach(d => {
+    const row = el('div', parent, 'row tree-row' + (off.has(d.id) ? ' off' : ''));
+    const box = el('input', row); box.type = 'checkbox'; box.checked = !off.has(d.id); box.title = 'Include this folder';
+    const kids = el('div', parent, 'kids'); kids.hidden = true;
+    const name = button(row, d.name, '', () => {
+      if (off.has(d.id)) return say('Tick the folder to include it.');
+      kids.hidden = !kids.hidden;
+      name.classList.toggle('open', !kids.hidden); name.setAttribute('aria-expanded', !kids.hidden);
+      kids.hidden ? openDirs.delete(d.id) : openDirs.add(d.id);
+      if (!kids.hidden) level(kids, d.i);
+    });
+    el('span', row).dataset.folder = d.i;
+    name.classList.add('dir'); icon(name, 'folder'); icon(name, 'chev');
+    const save = el('button', row); save.title = 'Save folder for offline'; save.setAttribute('aria-label', save.title); icon(save, 'saved');
+    save.onclick = () => folderOffline(d.i);
+    if (openDirs.has(d.id) && !off.has(d.id)) {
+      kids.hidden = false; name.classList.add('open'); name.setAttribute('aria-expanded', true); level(kids, d.i);
+    }
+    box.onchange = () => {
+      box.checked ? off.delete(d.id) : off.add(d.id);
+      row.classList.toggle('off', !box.checked);
+      badges();
+      if (!box.checked) { kids.hidden = true; name.classList.remove('open'); openDirs.delete(d.id); }
+      cacheState(); queue('setExcluded', [...off]);
+    };
+  });
+  here.files.slice().sort(byName).forEach(f => fileRow(parent, f));
+  if (!here.kids.some(hasFiles) && !here.files.length) el('div', parent, 'note', 'No viewable documents here.');
+  badges();
+}
+let bm = [], bmFolders = [];
+const openFolders = new Set(load('view', {}).marks || []);
+const leaf = p => p.split('/').pop();
+const parentOf = p => p.split('/').slice(0, -1).join('/');
+function folderSelect(parent, value) {
+  const sel = el('select', parent); sel.title = 'Bookmark folder';
+  ['', ...bmFolders].forEach(p => { el('option', sel, '', p ? p.replace(/\//g, ' / ') : 'Top level').value = p; });
+  sel.value = value || ''; return sel;
+}
+function saveFolders() {
+  bmFolders.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  cacheState(); queue('saveBookmarkFolders', bmFolders);
+}
+function newFolder(parent, box) {
+  box.textContent = '';
+  const input = el('input', box); input.placeholder = parent ? 'Subfolder of ' + leaf(parent) : 'Folder name';
+  input.style.minWidth = '0'; input.focus();
+  const add = () => {
+    const name = input.value.trim().replace(/\//g, '-').slice(0, 60); if (!name) return;
+    const path = parent ? parent + '/' + name : name;
+    if (!bmFolders.includes(path)) { bmFolders.push(path); saveFolders(); }
+    openFolders.add(parent); showMarks(bm);
+  };
+  el('button', box, '', 'Create').onclick = add;
+  input.onkeydown = e => { if (e.key === 'Enter') add(); };
+}
+// Deleting a folder moves what was inside it up one level.
+function deleteFolder(path) {
+  const up = parentOf(path);
+  const lift = p => p === path ? up : p.startsWith(path + '/') ? (up ? up + '/' : '') + p.slice(path.length + 1) : p;
+  const moves = bm.filter(x => x.folder && lift(x.folder) !== x.folder).map(x => ({ key: x.key, folder: lift(x.folder) }));
+  bmFolders = [...new Set(bmFolders.filter(p => p !== path).map(lift))];
+  saveFolders();
+  moves.forEach(m => bm.find(x => x.key === m.key).folder = m.folder);
+  showMarks(bm);
+  if (moves.length) queue('moveBookmarks', moves);
+}
+function markLevel(box, path) {
+  const filtering = filterWords().length > 0, hit = x => passes(x.label + ' ' + x.name + ' ' + (x.folder || ''));
+  bmFolders.filter(p => parentOf(p) === path && (!filtering || bm.some(x => (x.folder === p || String(x.folder).startsWith(p + '/')) && hit(x)))).forEach(p => {
+    const row = el('div', box, 'row'), shut = !filtering && !openFolders.has(p);
+    const name = button(row, leaf(p), '', () => { shut ? openFolders.add(p) : openFolders.delete(p); showMarks(bm); });
+    name.classList.add('dir'); name.classList.toggle('open', !shut); icon(name, 'folder'); icon(name, 'chev');
+    const form = el('div', box, 'row');
+    el('button', row, '', '+').title = 'New subfolder';
+    row.lastChild.onclick = () => newFolder(p, form);
+    const x = el('button', row, '', '✕'); x.title = 'Delete folder, keep its contents';
+    x.onclick = () => deleteFolder(p);
+    const kids = el('div', box, 'kids'); kids.hidden = shut;
+    if (!shut) markLevel(kids, p);
+  });
+  // Bookmarks in this folder, under one heading for each PDF, in page order.
+  const groups = new Map();
+  bm.filter(x => (bmFolders.includes(x.folder) ? x.folder : '') === path && hit(x))
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.page - b.page || (a.y || 0) - (b.y || 0))
+    .forEach(x => groups.has(x.id) ? groups.get(x.id).push(x) : groups.set(x.id, [x]));
+  groups.forEach((list, id) => {
+    const group = el('div', box, 'group'), head = el('div', group, 'gname');
+    head.dataset.doc = id; head.title = list[0].name;
+    el('span', head, '', list[0].name); badge(head, 'file', id);
+    list.forEach(x => bookmarkRow(group, x));
+  });
+}
+function closeActions() { document.querySelectorAll('.acts').forEach(a => a.textContent = ''); }
+function bookmarkRow(parent, x) {
+  const row = el('div', parent, 'row bmk');
+  const open = button(row, '', '', () => openDoc({ id: x.id, name: x.name, pdf: true }, x));
+  el('span', open, 'label', x.label); el('span', open, 'pno', 'p. ' + x.page);
+  open.title = x.label + ', page ' + x.page;
+  const dots = el('button', row, '', '⋮'); dots.setAttribute('aria-label', 'Actions for ' + x.label);
+  const acts = el('div', parent, 'acts');
+  dots.onclick = () => {
+    const wasOpen = acts.childElementCount > 0; closeActions();
+    if (wasOpen) return;
+    el('button', acts, '', 'Move').onclick = () => {
+      acts.textContent = '';
+      const sel = folderSelect(acts, x.folder);
+      sel.onchange = () => {
+        x.folder = sel.value; openFolders.add(sel.value); showMarks(bm);
+        queue('moveBookmarks', [{ key: x.key, folder: x.folder }]);
+      };
+      sel.focus();
+    };
+    el('button', acts, '', '✕ Delete').onclick = () => { showMarks(bm.filter(b => b.key !== x.key)); queue('deleteBookmark', x.key); };
+  };
+}
+function showMarks(m) {
+  bm = m; const root = $('marks'); root.textContent = '';
+  const top = el('button', root, '', 'New folder'), form = el('div', root, 'row');
+  top.onclick = () => newFolder('', form);
+  if (!m.length) el('div', root, 'note', 'Open a PDF and select ☆ to bookmark a page.');
+  markLevel(root, '');
+  if (m.length && filterWords().length && !m.some(x => passes(x.label + ' ' + x.name + ' ' + (x.folder || '')))) noMatch(root, 'bookmarks');
+  badges(); cacheState();
+}
+function cacheState() { keepLocal('state', { marks: bm, bmFolders, excluded: [...off] }); }
+// Put changes that are still waiting on top of what the server sent.
+function replay() {
+  outbox.forEach(({ name, arg }) => {
+    if (name === 'addBookmark') bm = bm.filter(x => x.key !== arg.key).concat({ ...arg });
+    if (name === 'deleteBookmark') bm = bm.filter(x => x.key !== arg);
+    if (name === 'moveBookmarks') arg.forEach(m => { const b = bm.find(x => x.key === m.key); if (b) b.folder = m.folder; });
+    if (name === 'saveBookmarkFolders') bmFolders = [...arg];
+    if (name === 'setExcluded') off = new Set(arg);
+  });
+}
+const tabList = open => { $('tabs').hidden = !open; $('current').setAttribute('aria-expanded', open); };
+function drawTabs() {
+  $('switch').hidden = !tabs.length;
+  $('doc').textContent = cur ? cur.name : 'Open documents';
+  $('count').textContent = tabs.length + ' ▾';
+  $('current').setAttribute('aria-label', (cur ? cur.name : '') + ', ' + tabs.length + ' open documents');
+  $('tabs').textContent = '';
+  tabs.forEach(t => {
+    const row = el('div', $('tabs'), 'row' + (t === cur ? ' on' : ''));
+    const b = el('button', row, 'name', t.name); b.onclick = () => { tabList(false); select(t); };
+    if (t.pdf) badge(b, 'file', t.id);
+    const x = el('button', row, '', '✕'); x.setAttribute('aria-label', 'Close ' + t.name);
+    x.onclick = () => closeTab(t);
+  });
+  badges(); remember();
+}
+function closeTab(t) {
+  tabs = tabs.filter(x => x !== t);
+  if (t.doc) { t.doc.destroy(); t.doc = null; }
+  if (t === cur) select(tabs[tabs.length - 1] || null); else drawTabs();
+  if (!tabs.length) tabList(false);
+}
+// What was on screen: the open document, section, folders, search and list scroll. Kept on this device.
+const was = load('view', {});
+const openDirs = new Set(was.dirs || []);
+let viewReady = false, viewTimer = 0;
+const LISTS = ['tree', 'marks', 'saved', 'local'];
+const scrolls = Object.assign({}, was.scrolls);
+function writeView() {
+  clearTimeout(viewTimer); viewTimer = 0;
+  if (!viewReady) return;
+  const on = document.querySelector('#side button.on');
+  keepLocal('view', { doc: cur && cur.id, panel: on && on.dataset.p, dirs: [...openDirs], marks: [...openFolders],
+    q: $('q').value, mode: $('mode').value, scrolls });
+}
+function rememberView() { if (!viewTimer) viewTimer = setTimeout(writeView, 300); }
+// Reading position of each document: page, plus how far down and across it you are.
+const places = load('places', {});
+let placeTimer = 0;
+function writePlaces() {
+  clearTimeout(placeTimer); placeTimer = 0;
+  tabs.forEach(t => places[t.id] = { page: t.page, top: t.top, y: t.y, x: t.x, ...viewOf(t) });
+  keepLocal('places', places);
+  try { localStorage.setItem('dev:tabs2', JSON.stringify(tabs.map(t => [t.id, t.name, t.pdf, t.page]))); } catch (e) {}
+}
+function remember() { if (!placeTimer) placeTimer = setTimeout(writePlaces, 300); rememberView(); }
+const writeAll = () => { writePlaces(); writeView(); };
+window.addEventListener('pagehide', writeAll);
+// Android can close a hidden app without warning, so save as soon as it is hidden.
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') writeAll(); });
+['click', 'input', 'change'].forEach(type => document.addEventListener(type, rememberView, true));
+document.addEventListener('scroll', e => {
+  if (LISTS.includes(e.target.id) && !e.target.hidden) { scrolls[e.target.id] = e.target.scrollTop; rememberView(); }
+}, true);
+const spotOf = s => ({ page: s.page || 1, top: s.top || s.page || 1, y: s.y || 0, x: s.x || 0 });
+const FLOWS = ['all', 'clean', 'smart'];
+const isFlow = mode => FLOWS.includes(mode);
+const viewOf = s => ({ mode: s.mode === 'reflow' ? 'smart' : s.mode || 'width', scale: s.scale || 1 });
+function openDoc(f, spot) {
+  if (narrow.matches || $('results').hidden) sidebar(false, true);
+  let t = tabs.find(x => x.id === f.id);
+  if (!t) { t = { id: f.id, name: f.name, pdf: f.pdf, ...viewOf(places[f.id] || {}), ...spotOf(places[f.id] || {}) }; tabs.push(t); }
+  if (spot) Object.assign(t, spotOf(spot));
+  t.goal = null;
+  select(t);
+}
+function select(t) {
+  cur = t; document.body.classList.toggle('reading', !!t); drawTabs(); say(''); $('markForm').textContent = '';
+  clearPages(); $('view').textContent = ''; $('tools').hidden = !t; $('float').hidden = true;
+  if (!t) return;
+  $('pdfTools').hidden = !t.pdf;
+  if (!t.pdf) { el('iframe', $('view')).src = 'https://drive.google.com/file/d/' + t.id + '/preview'; return; }
+  if (t.doc) return draw();
+  say((kinds.get(t.id) > 1 ? 'Converting ' : 'Loading ') + t.name + '…');
+  if (t.loading) return;
+  t.loading = true;
+  const meta = files.find(f => f.id === t.id), stamp = meta ? meta.modified : '';
+  const show = async data => {
+    try {
+      const bytes = typeof data === 'string' ? Uint8Array.from(atob(data), c => c.charCodeAt(0)) : data;
+      t.doc = await pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise;
+      if (cur === t) { say(''); draw(); }
+    } catch (e) { say('Could not read this document.'); }
+    t.loading = false;
+  };
+  if (isLocal(t.id)) return deviceData(t.id).then(data => {
+    if (data) return show(data);
+    t.loading = false; say('This file is not on this device. It may have been moved or renamed.');
+  });
+  store('pdf_' + t.id).then(saved => {
+    if (saved && (!stamp || saved.stamp === stamp)) return show(saved.data);
+    return fetchPdf(t.id, true).then(data => { keep(t, stamp, data); return show(data); }, async e => {
+      if (!saved) { t.loading = false; if (cur === t) say(e.message); return; }
+      await show(saved.data); if (cur === t) say('Showing the older copy saved on this device.');
+    });
+  });
+}
+let pages = [], watcher = null;
+function clearPages() { drawing++; pages = []; if (watcher) watcher.disconnect(); $('view').onscroll = null; }
+// Zoom is measured against the printed size: 100% is one PDF point to 4/3 screen pixels.
+const PX = 96 / 72;
+let shownScale = 1, fitLeft = null, drawnSize = '';
+// Left and right edges of the text on a few pages from here, as fractions of page width.
+async function textBounds(t) {
+  let lo = 1, hi = 0;
+  for (let n = t.top; n <= Math.min(t.top + 4, t.doc.numPages); n++) {
+    const p = await t.doc.getPage(n), vp = p.getViewport({ scale: 1 });
+    (await p.getTextContent()).items.forEach(i => {
+      const m = pdfjsLib.Util.transform(vp.transform, i.transform);
+      if (!i.str.trim() || Math.abs(m[1]) > Math.abs(m[0])) return;
+      lo = Math.min(lo, m[4] / vp.width); hi = Math.max(hi, (m[4] + i.width) / vp.width);
+    });
+  }
+  lo = Math.max(0, lo); hi = Math.min(1, hi);
+  return hi - lo > .3 ? [lo, hi] : null;   // scanned or nearly empty pages fall back to fit width
+}
+async function pageWidth(t, size) {
+  const v = $('view'), across = v.clientWidth - 26;
+  if (t.mode === 'actual') return { width: size.width * PX };
+  if (t.mode === 'custom') return { width: size.width * PX * t.scale };
+  if (t.mode === 'page') {
+    const style = getComputedStyle(v), down = v.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+    return { width: Math.min(across, down * size.width / size.height) };
+  }
+  const b = t.mode === 'visible' && await textBounds(t);
+  if (!b) return { width: across };
+  const width = across / Math.min(1, b[1] - b[0] + .03);
+  return { width, left: Math.max(0, b[0] - .015) * width };
+}
+// Reflow: text is wrapped to the screen; tables and figures stay as pictures cut from the page.
+// Lines of text on a page, top to bottom, measured at 100% of the PDF's own units.
+async function pageLines(p) {
+  const vp = p.getViewport({ scale: 1 }), lines = [];
+  const items = (await p.getTextContent()).items.filter(i => i.str.trim()).map(i => {
+    const m = pdfjsLib.Util.transform(vp.transform, i.transform);
+    return { str: i.str, font: i.fontName, x: m[4], y: m[5], w: i.width, h: Math.hypot(m[2], m[3]), turned: Math.abs(m[1]) > Math.abs(m[0]) };
+  }).filter(i => !i.turned).sort((a, b) => a.y - b.y || a.x - b.x);
+  items.forEach(i => {
+    const l = lines[lines.length - 1];
+    l && Math.abs(i.y - l.y) < Math.max(i.h, l.h) * .5 ? l.items.push(i) : lines.push({ y: i.y, h: i.h, items: [i] });
+  });
+  lines.forEach(l => {
+    l.items.sort((a, b) => a.x - b.x);
+    l.h = Math.max(...l.items.map(i => i.h));
+    l.x = l.items[0].x; l.end = Math.max(...l.items.map(i => i.x + i.w));
+    l.text = ''; l.gaps = []; let at = l.x;
+    l.items.forEach(i => {
+      if (i.x - at > l.h * 1.8) l.gaps.push({ x: i.x, before: l.text.trim().length });
+      l.text += (l.text && i.x - at > l.h * .2 ? ' ' : '') + i.str; at = i.x + i.w;
+    });
+    l.text = l.text.replace(/\s+/g, ' ').trim();
+    l.top = l.y - l.h; l.bottom = l.y + l.h * .3;
+  });
+  return { lines, width: vp.width, height: vp.height };
+}
+// Lines near the top and bottom edges, used to recognise headers and footers.
+const marginCache = new WeakMap();
+async function marginLines(doc, n) {
+  let pages = marginCache.get(doc); if (!pages) marginCache.set(doc, pages = new Map());
+  if (!pages.has(n)) pages.set(n, doc.getPage(n).then(pageLines).then(({ lines, height }) =>
+    lines.filter(l => l.y < height * .11 || l.y > height * .89).map(l => ({ key: l.text.replace(/(?<![\d.])\d+(?![\d.])/g, '#').replace(/\s/g, ''), y: l.y }))));
+  return pages.get(n);
+}
+// A header or footer repeats at the same height on nearby pages; a bare page number counts too.
+async function runningLines(doc, n, lines, height) {
+  const near = [];
+  for (let k = Math.max(1, n - 4); k <= Math.min(doc.numPages, n + 4); k++) if (k !== n) near.push(await marginLines(doc, k));
+  const need = Math.min(2, near.length);
+  return new Set(lines.filter(l => {
+    const top = l.y < height * .11, bottom = l.y > height * .89;
+    if (!top && !bottom) return false;
+    if (/^(page\s*)?[-–—(]*\s*(\d{1,4}([-–./]\d{1,4})?|[ivxl]{1,6})\s*[-–—)]*(\s*of\s*\d+)?$/i.test(l.text)) return true;
+    const key = l.text.replace(/(?<![\d.])\d+(?![\d.])/g, '#').replace(/\s/g, '');
+    return need > 0 && near.filter(list => list.some(o => o.key === key && Math.abs(o.y - l.y) < 6)).length >= need;
+  }));
+}
+const STARTS = /^(\d+(\.\d+)+\s|\d+[.)]\s|\(?([a-z]|[ivx]{1,4})\)\s|[•▪–—-]\s|(Note|Table|Figure|Chapter|APPENDIX)\b)/i;
+async function flowPage(t, n, box) {
+  const p = await t.doc.getPage(n), { lines: all, width, height } = await pageLines(p);
+  const mode = t.mode, smart = mode === 'smart';
+  const skip = mode === 'all' ? new Set() : await runningLines(t.doc, n, all, height), lines = all.filter(l => !skip.has(l));
+  // Draw the page once, unseen, to find the ink that is not text.
+  const s = Math.min(2, Math.sqrt(6e6 / (width * height))), vp = p.getViewport({ scale: s });
+  const canvas = document.createElement('canvas'); canvas.width = vp.width; canvas.height = vp.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await p.render({ canvasContext: ctx, viewport: vp }).promise;
+  const W = canvas.width, H = canvas.height, px = ctx.getImageData(0, 0, W, H).data;
+  const text = new Uint8Array(W * H);
+  all.forEach(l => l.items.forEach(i => {
+    const x0 = Math.max(0, Math.floor((i.x - 2) * s)), x1 = Math.min(W, Math.ceil((i.x + i.w + 2) * s));
+    const y1 = Math.min(H, Math.ceil((i.y + i.h * .4) * s));
+    for (let y = Math.max(0, Math.floor((i.y - i.h * 1.1) * s)); y < y1; y++) text.fill(1, y * W + x0, y * W + x1);
+  }));
+  const dark = (x, y) => { const at = (y * W + x) * 4; return px[at] + px[at + 1] + px[at + 2] < 690; };
+  // Do not pick up logos or rules that belong to the header or footer.
+  let from = 0, to = height;
+  skip.forEach(l => l.y < height / 2 ? from = Math.max(from, l.bottom + 4) : to = Math.min(to, l.top - 4));
+  let regions = [], band = null;
+  const close = () => {
+    // Single rules, underlines and specks are not figures.
+    if (band && band.b - band.a > 7 * s && band.r - band.l > 24 * s) regions.push({ top: band.a / s, bottom: (band.b + 1) / s, ink: true });
+    band = null;
+  };
+  for (let y = Math.floor(from * s); y < Math.min(H, Math.ceil(to * s)); y++) {
+    let l = W, r = -1;
+    for (let x = 0; x < W; x++) if (!text[y * W + x] && dark(x, y)) { if (x < l) l = x; r = x; }
+    if (r < 0) continue;
+    if (band && y - band.b > 8 * s) close();
+    if (!band) band = { a: y, b: y, l, r }; else { band.b = y; band.l = Math.min(band.l, l); band.r = Math.max(band.r, r); }
+  }
+  close();
+  // Columns without ruled borders: several wide gaps, or the same gap on neighbouring lines.
+  const column = (a, b) => a && b && a.gaps.some(g => g.before > 5 && b.gaps.some(h => Math.abs(g.x - h.x) < a.h));
+  if (smart) lines.forEach((l, i) => {
+    if (l.gaps.length > 1 || column(l, lines[i - 1]) || column(l, lines[i + 1])) regions.push({ top: l.top, bottom: l.bottom });
+  });
+  // A table or figure takes in the text that sits inside it; regions that touch become one.
+  for (let changed = true; changed;) {
+    changed = false;
+    regions.sort((a, b) => a.top - b.top);
+    regions = regions.reduce((out, r) => {
+      const last = out[out.length - 1];
+      if (last && r.top <= last.bottom + 6) { last.bottom = Math.max(last.bottom, r.bottom); last.ink = last.ink || r.ink; changed = true; } else out.push(r);
+      return out;
+    }, []);
+    regions.forEach(r => lines.forEach(l => {
+      if (l.y - l.h * .3 < r.top || l.y - l.h * .3 > r.bottom || (l.top >= r.top && l.bottom <= r.bottom)) return;
+      r.top = Math.min(r.top, l.top); r.bottom = Math.max(r.bottom, l.bottom); changed = true;
+    }));
+  }
+  // A ruled table is nearly all long straight lines with text between them; a drawing is not.
+  const isTable = r => {
+    if (lines.filter(l => l.y > r.top && l.y < r.bottom).length < 2) return false;
+    const a = Math.max(0, Math.floor(r.top * s)), b = Math.min(H, Math.ceil(r.bottom * s)), min = 30 * s;
+    const ink = (x, y) => !text[y * W + x] && dark(x, y), straight = new Uint8Array(W * (b - a));
+    const scan = (outer, inner, at) => {
+      for (let i = 0; i < outer; i++) for (let j = 0, from = -1; j <= inner; j++) {
+        const [x, y] = at(i, j), on = j < inner && (ink(x, y) || (from >= 0 && text[y * W + x]));
+        if (on && from < 0) from = j;
+        if (!on && from >= 0) {
+          if (j - from >= min) for (let k = from; k < j; k++) { const [u, v] = at(i, k); straight[(v - a) * W + u] = 1; }
+          from = -1;
+        }
+      }
+    };
+    scan(b - a, W, (i, j) => [j, a + i]);
+    scan(W, b - a, (i, j) => [i, a + j]);
+    let all = 0, lined = 0;
+    for (let y = a; y < b; y++) for (let x = 0; x < W; x++) if (ink(x, y)) { all++; lined += straight[(y - a) * W + x]; }
+    return all > 0 && lined / all > .85;
+  };
+  const tables = [];
+  if (!smart) regions = regions.filter(r => !isTable(r) || !tables.push(r));
+  const picture = r => {
+    const a = Math.max(0, Math.floor((r.top - 2) * s)), b = Math.min(H, Math.ceil((r.bottom + 2) * s));
+    let l = W, rr = -1;
+    for (let y = a; y < b; y++) for (let x = 0; x < W; x++) if (dark(x, y)) { if (x < l) l = x; if (x > rr) rr = x; }
+    if (rr < 0) return null;
+    l = Math.max(0, l - 6); rr = Math.min(W, rr + 7);
+    const cut = document.createElement('canvas'); cut.width = rr - l; cut.height = b - a;
+    cut.getContext('2d').drawImage(canvas, l, a, cut.width, cut.height, 0, 0, cut.width, cut.height);
+    const fig = document.createElement('div'); fig.className = 'fig'; fig.title = 'Tap to enlarge';
+    const img = el('img', fig); img.src = cut.toDataURL(); img.alt = 'Table or figure from page ' + n;
+    img.style.width = cut.width / s * PX + 'px';
+    fig.onclick = () => fig.classList.toggle('big');
+    return fig;
+  };
+  const styleOf = l => {
+    let name = '';
+    try { name = p.commonObjs.get(l.items[0].font).name || ''; } catch (e) {}
+    return { bold: /bold|black|heavy/i.test(name), italic: /italic|oblique/i.test(name) };
+  };
+  const right = Math.max(0, ...lines.map(l => l.end)), left = Math.min(width, ...lines.map(l => l.x));
+  const sizes = lines.map(l => l.h).sort((a, b) => a - b), normal = sizes[sizes.length >> 1] || 10;
+  const parts = document.createDocumentFragment();
+  let para = null, prev = null, next = 0;
+  const addPictures = upTo => {
+    while (next < regions.length && regions[next].top <= upTo) {
+      const fig = picture(regions[next++]); if (fig) parts.append(fig);
+      para = prev = null;
+    }
+  };
+  lines.forEach(l => {
+    const mid = l.y - l.h * .3;
+    if (regions.some(r => mid >= r.top && mid <= r.bottom)) return;
+    addPictures(l.top);
+    const st = styleOf(l);
+    st.row = tables.some(r => mid >= r.top && mid <= r.bottom);
+    const joins = prev && !st.row && !prev.st.row && l.y - prev.y < l.h * 1.7 && Math.abs(l.h - prev.h) < l.h * .1 && st.bold === prev.st.bold
+      && prev.end > right - l.h * 5 && !STARTS.test(l.text);
+    if (joins) para.textContent += (/\w-$/.test(para.textContent) ? '' : ' ') + l.text;
+    else {
+      para = document.createElement('p'); para.textContent = l.text; parts.append(para);
+      para.style.fontSize = Math.min(1.5, Math.max(.85, l.h / normal)) + 'em';
+      if (st.bold) para.style.fontWeight = 600;
+      if (st.italic) para.style.fontStyle = 'italic';
+      if (l.x > left + l.h * 2) para.className = 'in';
+    }
+    prev = Object.assign(l, { st });
+  });
+  addPictures(Infinity);
+  canvas.width = canvas.height = 0;
+  box.textContent = ''; box.append(parts); box.style.height = '';
+}
+function drawFlow(t, run) {
+  const v = $('view');
+  $('view').textContent = ''; $('total').textContent = 'of ' + t.doc.numPages;
+  $('pct').textContent = Math.round(t.scale * 100) + '%'; $('float').hidden = false; wake();
+  for (let n = 1; n <= t.doc.numPages; n++) {
+    const d = el('div', v, 'pg flow'); d.n = n;
+    d.style.height = '600px'; d.style.fontSize = 16 * t.scale + 'px';
+    pages.push(d);
+  }
+  watcher = new IntersectionObserver(list => list.forEach(async e => {
+    const d = e.target; d.near = e.isIntersecting;
+    // Pages far away are emptied but keep their height.
+    if (!d.near) { if (d.done) { d.style.height = d.offsetHeight + 'px'; d.textContent = ''; d.done = d.busy = false; } return; }
+    if (d.busy || d.done) return;
+    d.busy = true;
+    const box = document.createElement('div');
+    try { await flowPage(t, d.n, box); } catch (e) { box.textContent = 'Could not reflow this page.'; }
+    d.busy = false;
+    if (run !== drawing || !d.near) return;
+    const before = d.offsetHeight;
+    d.textContent = ''; d.append(...box.childNodes); d.style.height = ''; d.done = true;
+    if (d.n < t.top) v.scrollTop += d.offsetHeight - before;
+    else if (d.n === t.top && !d.placed) { d.placed = true; jump(t); }
+  }), { root: v, rootMargin: '900px 0px' });
+  jump(t);
+  pages.forEach(d => watcher.observe(d));
+  track(t);
+}
+async function draw() {
+  const t = cur; clearPages(); const run = drawing;
+  if (!t || !t.doc) return;
+  t.page = Math.min(Math.max(1, t.page), t.doc.numPages);
+  const first = (await t.doc.getPage(1)).getViewport({ scale: 1 });
+  if (run !== drawing) return;
+  t.top = Math.min(Math.max(1, t.top || t.page), t.doc.numPages);
+  document.querySelectorAll('[data-fit]').forEach(b => b.classList.toggle('on', b.dataset.fit === t.mode));
+  if (isFlow(t.mode)) { fitLeft = null; t.goal = null; return drawFlow(t, run); }
+  const size = (await t.doc.getPage(t.top)).getViewport({ scale: 1 });
+  const { width, left } = await pageWidth(t, size);
+  if (run !== drawing) return;
+  fitLeft = left ?? null; shownScale = width / (size.width * PX);
+  drawnSize = $('view').clientWidth + 'x' + $('view').clientHeight;
+  $('view').textContent = ''; $('total').textContent = 'of ' + t.doc.numPages;
+  $('pct').textContent = Math.round(shownScale * 100) + '%'; $('float').hidden = false; wake();
+  document.querySelectorAll('[data-fit]').forEach(b => b.classList.toggle('on', b.dataset.fit === t.mode));
+  for (let n = 1; n <= t.doc.numPages; n++) {
+    const d = el('div', $('view'), 'pg'); d.n = n;
+    d.style.width = width + 'px'; d.style.height = width * first.height / first.width + 'px';
+    pages.push(d);
+  }
+  // Only pages near the screen are drawn, to save memory.
+  watcher = new IntersectionObserver(list => list.forEach(async e => {
+    const d = e.target; d.near = e.isIntersecting;
+    if (!d.near) { d.textContent = ''; d.busy = false; return; }
+    if (d.busy) return;
+    d.busy = true;
+    const p = await t.doc.getPage(d.n);
+    if (run !== drawing || !d.near) { d.busy = false; return; }
+    const vp = p.getViewport({ scale: width / p.getViewport({ scale: 1 }).width }), r = Math.min(window.devicePixelRatio || 1, Math.sqrt(16e6 / (vp.width * vp.height)));
+    const before = d.offsetHeight;
+    d.style.height = vp.height + 'px'; d.textContent = '';
+    // A page above you changing height must not push your place away.
+    if (d.n < t.top) $('view').scrollTop += d.offsetHeight - before;
+    const c = el('canvas', d);
+    c.width = vp.width * r; c.height = vp.height * r; c.style.width = vp.width + 'px';
+    p.render({ canvasContext: c.getContext('2d'), viewport: vp, transform: [r, 0, 0, r, 0, 0] });
+    // Invisible text over the picture of the page, so it can be selected and copied.
+    const layer = el('div', d, 'textLayer');
+    layer.style.setProperty('--scale-factor', vp.scale);
+    pdfjsLib.renderTextLayer({ textContentSource: p.streamTextContent(), container: layer, viewport: vp }).promise
+      .then(() => el('div', layer, 'endOfContent'), () => {});
+    // Stops a drag across a blank gap from selecting the whole page.
+    layer.onpointerdown = () => layer.classList.add('selecting');
+    d.vp = vp; paint(t, d);
+  }), { root: $('view'), rootMargin: '900px 0px' });
+  // Give the page you are on its true height before scrolling to your place in it.
+  const own = (await t.doc.getPage(t.top)).getViewport({ scale: 1 });
+  if (run !== drawing) return;
+  pages[t.top - 1].style.height = width * own.height / own.width + 'px';
+  jump(t);
+  pages.forEach(d => watcher.observe(d));
+  if (t.goal) { const g = t.goal; t.goal = null; await showMatch(t, g.page, g.k); if (run !== drawing) return; }
+  track(t);
+}
+function track(t) {
+  $('view').onscroll = () => {
+    const v = $('view');
+    const at = y => {
+      let lo = 0, hi = pages.length - 1;
+      while (lo < hi) { const m = Math.ceil((lo + hi) / 2); pages[m].offsetTop <= y ? lo = m : hi = m - 1; }
+      return lo;
+    };
+    const first = at(v.scrollTop + 6);
+    t.page = at(v.scrollTop + v.clientHeight / 3) + 1; t.top = first + 1;
+    t.y = (v.scrollTop - pages[first].offsetTop) / pages[first].offsetHeight;
+    t.x = v.scrollLeft / v.scrollWidth;
+    $('page').value = t.page; arrows(); wake(); remember();
+  };
+}
+function jump(t) {
+  const v = $('view'), d = pages[t.top - 1];
+  v.scrollTop = d.offsetTop + (t.y ? t.y * d.offsetHeight : -6);
+  v.scrollLeft = fitLeft !== null ? d.offsetLeft + fitLeft - 12 : (t.x || 0) * v.scrollWidth;
+  $('page').value = t.page; arrows();
+}
+function arrows() {
+  $('prev').disabled = !cur || cur.page <= 1;
+  $('next').disabled = !cur || !cur.doc || cur.page >= cur.doc.numPages;
+}
+// The floating bar fades while you read and returns when you move or scroll.
+let idleTimer = 0;
+function wake() {
+  $('float').classList.remove('idle'); clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => $('float').classList.add('idle'), 2500);
+}
+['pointermove', 'pointerdown'].forEach(type => document.querySelector('main').addEventListener(type, wake));
+// Change the view but keep the middle of the screen where it was.
+async function setView(mode, scale) {
+  const t = cur; if (!t || !t.doc) return;
+  const v = $('view'), across = (v.scrollLeft + v.clientWidth / 2) / v.scrollWidth;
+  t.mode = mode; t.scale = scale || 1; t.x = 0;
+  await draw();
+  if (cur !== t) return;
+  if (mode === 'custom' || mode === 'actual') v.scrollLeft = across * v.scrollWidth - v.clientWidth / 2;
+  t.x = v.scrollLeft / v.scrollWidth; remember();
+}
+const zoomBy = f => isFlow(cur.mode) ? setView(cur.mode, Math.min(2.5, Math.max(.7, cur.scale * f)))
+  : setView('custom', Math.min(5, Math.max(.25, shownScale * f)));
+// Pinch with fingers or a touchpad: only the pages change size; the bars and lists stay as they are.
+let pinch = null, pinchTimer = 0;
+function startPinch(x, y) {
+  const near = pages.filter(d => d.near || d.firstChild);
+  const at = pages.find(d => d.getBoundingClientRect().bottom > y) || pages[pages.length - 1];
+  const r = at.getBoundingClientRect();
+  // Remember which point of which page is between the fingers.
+  pinch = { x, y, f: 1, near, n: at.n, fx: (x - r.left) / r.width, fy: (y - r.top) / r.height };
+  near.forEach(d => { const b = d.getBoundingClientRect(); d.style.transformOrigin = (x - b.left) + 'px ' + (y - b.top) + 'px'; });
+}
+// The smallest and largest change allowed from the present size.
+const limit = f => {
+  const [now, low, high] = isFlow(cur.mode) ? [cur.scale, .7, 2.5] : [shownScale, .25, 5];
+  return Math.min(high / now, Math.max(low / now, f));
+};
+function stretch(f) {
+  pinch.f = limit(f);
+  pinch.near.forEach(d => d.style.transform = 'scale(' + pinch.f + ')');
+}
+async function endPinch() {
+  const g = pinch, t = cur; pinch = null; if (!g) return;
+  g.near.forEach(d => d.style.transform = d.style.transformOrigin = '');
+  if (!t || !t.doc || !pages[g.n - 1] || Math.abs(g.f - 1) < .03) return;
+  const v = $('view'), d = pages[g.n - 1];
+  t.page = t.top = g.n;
+  t.y = (v.scrollTop - d.offsetTop) / d.offsetHeight;
+  if (isFlow(t.mode)) t.scale *= g.f;
+  else {
+    t.scale = shownScale * g.f; t.mode = 'custom';
+    t.y = Math.min(1, Math.max(0, g.fy));
+  }
+  await draw();
+  if (cur !== t || isFlow(t.mode) || !pages[g.n - 1]) return remember();
+  const r = pages[g.n - 1].getBoundingClientRect();
+  v.scrollLeft += r.left + g.fx * r.width - g.x;
+  v.scrollTop += r.top + g.fy * r.height - g.y;
+  remember();
+}
+const spread = e => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+$('view').addEventListener('touchstart', e => {
+  if (e.touches.length !== 2 || !pages.length) return;
+  startPinch((e.touches[0].clientX + e.touches[1].clientX) / 2, (e.touches[0].clientY + e.touches[1].clientY) / 2);
+  pinch.from = spread(e);
+}, { passive: true });
+$('view').addEventListener('touchmove', e => {
+  if (!pinch || !pinch.from || e.touches.length !== 2) return;
+  e.preventDefault(); stretch(spread(e) / pinch.from);
+}, { passive: false });
+['touchend', 'touchcancel'].forEach(type => $('view').addEventListener(type, e => { if (pinch && pinch.from && e.touches.length < 2) endPinch(); }));
+// A touchpad pinch arrives as Ctrl + wheel.
+document.addEventListener('wheel', e => {
+  if (!e.ctrlKey || !pages.length) return;
+  e.preventDefault();
+  if (!$('view').contains(e.target)) return;
+  if (!pinch) startPinch(e.clientX, e.clientY);
+  stretch(pinch.f * Math.exp(-Math.max(-25, Math.min(25, e.deltaY)) * .01));
+  clearTimeout(pinchTimer); pinchTimer = setTimeout(endPinch, 180);
+}, { passive: false });
+// Refit when the window, sidebar or phone orientation changes.
+let fitTimer = 0;
+new ResizeObserver(() => {
+  clearTimeout(fitTimer);
+  fitTimer = setTimeout(() => {
+    const v = $('view'), [w, h] = drawnSize.split('x').map(Number);
+    if (!pages.length || !cur || isFlow(cur.mode) || cur.mode === 'actual' || cur.mode === 'custom') return;
+    if (v.clientWidth !== w || (cur.mode === 'page' && Math.abs(v.clientHeight - h) > 40)) draw();
+  }, 200);
+}).observe($('view'));
+function move(n, y = 0) {
+  if (!cur || !cur.doc) return;
+  cur.page = cur.top = Math.min(Math.max(1, n), cur.doc.numPages);
+  cur.y = y; cur.x = 0;
+  pages.length ? jump(cur) : draw();
+  remember();
+}
+// Scroll so that one match sits a third of the way down the screen.
+async function showMatch(t, n, k) {
+  if (isFlow(t.mode)) return move(n);   // text is re-wrapped, so go to the page
+  const run = drawing, found = await matches(t, n, t.word), p = await t.doc.getPage(n), d = pages[n - 1];
+  if (run !== drawing || !d || !found[k]) return;
+  const vp = p.getViewport({ scale: parseFloat(d.style.width) / p.getViewport({ scale: 1 }).width });
+  d.style.height = vp.height + 'px';
+  const y = pdfjsLib.Util.transform(vp.transform, found[k][0].item.transform)[5];
+  $('view').scrollTop = d.offsetTop + y - $('view').clientHeight / 3;
+  t.page = t.top = n; t.y = ($('view').scrollTop - d.offsetTop) / d.offsetHeight;
+  $('page').value = n; remember();
+}
+// Matches on one page, even when a phrase is split into several pieces of text.
+async function matches(t, n, word) {
+  const items = (await (await t.doc.getPage(n)).getTextContent()).items;
+  let text = ''; const map = [];
+  const add = (ch, i, k) => {
+    if (/\s/.test(ch)) { if (!text || text.endsWith(' ')) return; ch = ' '; }
+    text += ch.toLowerCase().charAt(0); map.push([i, k]);
+  };
+  items.forEach((x, i) => { for (let k = 0; k < x.str.length; k++) add(x.str[k], i, k); if (x.hasEOL) add(' ', i, x.str.length); });
+  const found = [];
+  for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + word.length)) {
+    const parts = {};
+    map.slice(at, at + word.length).forEach(([i, k]) => { (parts[i] = parts[i] || [k, k])[1] = k; });
+    found.push(Object.keys(parts).map(i => ({ item: items[i], from: parts[i][0], to: parts[i][1] + 1 })));
+  }
+  return found;
+}
+const ruler = document.createElement('canvas').getContext('2d');
+async function paint(t, d) {
+  const word = t.word, vp = d.vp;
+  d.querySelectorAll('.hl').forEach(h => h.remove());
+  if (!word || !vp) return;
+  const found = await matches(t, d.n, word);
+  if (t.word !== word || d.vp !== vp || !d.firstChild) return;
+  d.querySelectorAll('.hl').forEach(h => h.remove());
+  found.forEach((parts, k) => parts.forEach(p => {
+    const m = pdfjsLib.Util.transform(vp.transform, p.item.transform), h = Math.hypot(m[2], m[3]);
+    ruler.font = '20px sans-serif';
+    const all = ruler.measureText(p.item.str).width || 1, w = p.item.width * vp.scale;
+    const at = n => w * ruler.measureText(p.item.str.slice(0, n)).width / all;
+    const box = el('div', d, 'hl' + (t.hit && t.hit.page === d.n && t.hit.k === k ? ' now' : ''));
+    Object.assign(box.style, { left: m[4] + at(p.from) + 'px', top: m[5] - h * .85 + 'px', width: at(p.to) - at(p.from) + 'px', height: h * 1.1 + 'px' });
+  }));
+}
+const repaint = t => pages.forEach(d => { if (d.firstChild) paint(t, d); });
+let finding = false;
+async function find(step) {
+  const t = cur, word = $('find').value.trim().replace(/\s+/g, ' ').toLowerCase();
+  if (!t || !t.doc || finding) return;
+  if (!word) { t.word = ''; t.hit = null; say(''); return repaint(t); }
+  finding = true; say('Searching…');
+  try {
+    // Carry on from the last match while you are still on its page.
+    const again = t.word === word && t.hit && (t.hit.page === t.page || Math.abs($('view').scrollTop - t.hitTop) < 2);
+    const start = again ? t.hit.page : t.page, total = t.doc.numPages;
+    for (let i = 0; i <= total; i++) {
+      const n = ((start - 1 + step * i) % total + total) % total + 1;
+      const found = await matches(t, n, word);
+      if (cur !== t) return;
+      const k = i === 0 && again ? t.hit.k + step : step > 0 ? 0 : found.length - 1;
+      if (k < 0 || k >= found.length) continue;
+      t.word = word; t.hit = { page: n, k };
+      say('Page ' + n + ', match ' + (k + 1) + ' of ' + found.length);
+      if (!pages.length) await draw();
+      await showMatch(t, n, k); t.hitTop = $('view').scrollTop; repaint(t);
+      return;
+    }
+    t.word = ''; t.hit = null; repaint(t); say('No match in this PDF.');
+  } finally { finding = false; }
+}
+async function chapters() {
+  const t = cur; if (!t || !t.doc) return;
+  const outline = await t.doc.getOutline();
+  if (!outline) return say('This PDF has no chapter list. Use bookmarks instead.');
+  clearPages(); $('view').textContent = ''; $('float').hidden = true;
+  (function add(items, depth) {
+    items.forEach(o => {
+      const b = button($('view'), o.title, '', async () => {
+        const d = typeof o.dest === 'string' ? await t.doc.getDestination(o.dest) : o.dest;
+        if (!d) return;
+        const index = await t.doc.getPageIndex(d[0]);
+        // Go to the heading itself when the PDF says where it is.
+        const top = d[1].name === 'XYZ' ? d[3] : d[1].name === 'FitH' ? d[2] : null;
+        let y = 0;
+        if (top != null) {
+          const vp = (await t.doc.getPage(index + 1)).getViewport({ scale: 1 });
+          y = Math.max(0, vp.convertToViewportPoint(0, top)[1] / vp.height - .01);
+        }
+        if (cur === t) move(index + 1, y);
+      });
+      b.style.paddingLeft = 8 + depth * 18 + 'px';
+      add(o.items || [], depth + 1);
+    });
+  })(outline, 0);
+}
+document.querySelectorAll('#side button[data-p]').forEach(b => {
+  icon(b, b.dataset.p);
+  // Select the open section again to close the sidebar.
+  b.onclick = () => {
+    const shut = document.body.classList.contains('nosb');
+    if (!shut && b.classList.contains('on')) return sidebar(false);
+    panel(b.dataset.p); if (shut) sidebar(true);
+  };
+});
+icon($('refresh'), 'refresh'); icon($('go'), 'results');
+document.querySelectorAll('#modes button').forEach(b => b.onclick = () => {
+  $('mode').value = b.dataset.m;
+  document.querySelectorAll('#modes button').forEach(x => x.classList.toggle('on', x === b));
+  search();
+});
+$('q').onfocus = () => { if (!onList()) panel('results'); if (document.body.classList.contains('nosb')) sidebar(true); };
+const narrow = matchMedia('(max-width:760px)');
+const pref = (k, v) => { try { return v === undefined ? localStorage.getItem('dev:' + k) : localStorage.setItem('dev:' + k, v); } catch (e) {} };
+function sidebar(show, quiet) {
+  document.body.classList.toggle('nosb', !show); $('burger').setAttribute('aria-expanded', show);
+  if (!quiet && !narrow.matches) pref('sbShut', show ? '' : '1');
+  if (!quiet && !narrow.matches && cur && cur.doc) draw();
+}
+function setWidth(w) {
+  w = Math.round(Math.max(240, Math.min(w, 560, innerWidth * .6)));
+  document.body.style.setProperty('--sw', w + 'px'); pref('sbWidth', w);
+}
+icon($('burger'), 'menu');
+$('burger').onclick = () => sidebar(document.body.classList.contains('nosb'));
+$('grip').onpointerdown = e => {
+  const g = $('grip'); e.preventDefault(); g.setPointerCapture(e.pointerId);
+  g.onpointermove = m => setWidth(m.clientX - document.querySelector('aside').getBoundingClientRect().left);
+  g.onlostpointercapture = () => { g.onpointermove = null; if (cur && cur.doc) draw(); };
+};
+$('grip').onkeydown = e => {
+  const step = { ArrowLeft: -20, ArrowRight: 20 }[e.key]; if (!step) return;
+  setWidth(document.querySelector('aside').offsetWidth + step); if (cur && cur.doc) draw();
+};
+if (+pref('sbWidth')) setWidth(+pref('sbWidth'));
+let hasTabs = false;
+try { hasTabs = JSON.parse(pref('tabs2') || '[]').length > 0; } catch (e) {}
+sidebar(narrow.matches ? !hasTabs : !pref('sbShut'), true);
+let run = 0, typing = 0, reading = Promise.resolve(), watchers = [];
+const texts = new Map();
+// Page text of a PDF, remembered until the file changes.
+const extracting = new Map();
+function pageTexts(f) {
+  if (!extracting.has(f.id)) extracting.set(f.id, extract(f).finally(() => extracting.delete(f.id)));
+  return extracting.get(f.id);
+}
+async function extract(f) {
+  let t = texts.get(f.id) || await store('txt_' + f.id);
+  if (!t || t.stamp !== f.modified) {
+    const data = await deviceData(f.id); if (!data) return null;
+    const doc = await pdfjsLib.getDocument({ data, isEvalSupported: false }).promise;
+    const pages = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const items = (await (await doc.getPage(n)).getTextContent()).items;
+      pages.push(items.map(x => x.str + (x.hasEOL ? ' ' : '')).join('').replace(/\s+/g, ' ').trimStart());
+    }
+    doc.destroy(); t = { stamp: f.modified, pages }; await store('txt_' + f.id, t);
+  }
+  texts.set(f.id, t); return t.pages;
+}
+function findHits(pages, phrase, words) {
+  const whole = pages.some(p => p.toLowerCase().includes(phrase)), terms = whole ? [phrase] : words, hits = [];
+  pages.forEach((text, i) => {
+    const low = text.toLowerCase(); let end = 0;
+    terms.flatMap(w => { const a = []; for (let at = low.indexOf(w), k = 0; at >= 0; at = low.indexOf(w, at + w.length), k++) a.push({ at, w, k }); return a; })
+      .sort((a, b) => a.at - b.at)
+      .forEach(m => { if (m.at >= end) { hits.push({ page: i + 1, text, ...m }); end = m.at + 60; } });
+  });
+  return hits;
+}
+function showHits(box, f, hits, from) {
+  hits.slice(from, from + (from ? 20 : 3)).forEach(h => {
+    const b = el('button', box, 'hit'), start = Math.max(0, h.at - 50), stop = h.at + h.w.length;
+    el('small', b, '', 'Page ' + h.page);
+    b.append((start ? '…' : '') + h.text.slice(start, h.at));
+    el('mark', b, '', h.text.slice(h.at, stop));
+    b.append(h.text.slice(stop, stop + 70) + '…');
+    b.onclick = () => {
+      openDoc(f, { page: h.page });
+      cur.word = h.w; cur.hit = { page: h.page, k: h.k }; cur.goal = cur.hit; $('find').value = h.w; repaint(cur);
+    };
+  });
+  const next = from + (from ? 20 : 3), left = hits.length - next;
+  if (left > 0) {
+    const more = el('button', box, 'more', 'Show more matches (' + left + ' left)');
+    more.onclick = () => { more.remove(); showHits(box, f, hits, next); };
+  }
+}
+async function fill(box, f, phrase, words, mine) {
+  if (mine !== run) return;
+  try {
+    const pages = await pageTexts(f);
+    if (mine !== run) return;
+    box.textContent = '';
+    if (!pages) {
+      const get = el('button', box, 'more', 'Show matches (saves it on this device)');
+      get.onclick = () => {
+        get.textContent = 'Loading…'; get.disabled = true;
+        fetchPdf(f.id, true).then(async data => {
+          if (await keep(f, f.modified, data)) fill(box, f, phrase, words, mine); else get.textContent = 'This device could not save it.';
+        }, e => { say(e.message); get.textContent = 'Try again'; get.disabled = false; });
+      };
+      return;
+    }
+    const hits = findHits(pages, phrase, words);
+    if (hits.length) { el('div', box, 'count', hits.length + (hits.length > 1 ? ' matches' : ' match')); showHits(box, f, hits, 0); }
+    else el('div', box, 'count', 'Matched by name only.');
+  } catch (e) { box.textContent = 'Could not read this document.'; }
+}
+function search() {
+  clearTimeout(typing);
+  const raw = $('q').value.trim(), phrase = raw.replace(/"/g, '').replace(/\s+/g, ' ').toLowerCase(), mine = ++run;
+  watchers.forEach(w => w.disconnect()); watchers = [];
+  const root = $('results'); root.textContent = '';
+  filterLists(); if (!onList()) panel('results'); if (document.body.classList.contains('nosb')) sidebar(true);
+  if (phrase.length < 2) return el('div', root, 'note', 'Type at least 2 characters.');
+  const words = /^".+"$/.test(raw) ? [phrase] : phrase.split(' ');
+  const inside = !!$('mode').value, status = el('div', root, 'note'), list = el('div', root), end = el('div', root, 'end');
+  const found = files.filter(f => !skipped(f.folder) && words.every(w => (f.name + ' ' + pathOf(f.folder)).toLowerCase().includes(w)));
+  let drawn = 0;
+  const lazy = new IntersectionObserver(es => es.forEach(e => {
+    if (!e.isIntersecting) return;
+    lazy.unobserve(e.target);
+    reading = reading.then(() => fill(e.target, e.target.file, phrase, words, mine));
+  }), { root, rootMargin: '150px' });
+  const more = () => {
+    const batch = found.slice(drawn, drawn + 20); drawn += batch.length;
+    batch.forEach(f => {
+      fileRow(list, f, true);
+      if (inside) { const box = el('div', list, 'hits'); box.file = f; box.textContent = '…'; lazy.observe(box); }
+    });
+    badges();
+  };
+  const scroller = new IntersectionObserver(es => {
+    if (es[0].isIntersecting && drawn < found.length) { more(); scroller.unobserve(end); scroller.observe(end); }
+  }, { root, rootMargin: '200px' });
+  watchers = [lazy, scroller];
+  const count = () => status.textContent = found.length ? found.length + (found.length > 1 ? ' documents' : ' document') : 'No matches in ticked folders.';
+  more(); scroller.observe(end);
+  if (!inside) return count();
+  status.textContent = 'Searching inside all files…';
+  typing = setTimeout(() => server('searchInside', raw, ids => {
+    if (mine !== run) return;
+    const set = new Set(ids), have = new Set(found.map(f => f.id));
+    found.push(...files.filter(f => set.has(f.id) && !have.has(f.id) && !skipped(f.folder)));
+    count(); if (drawn < 20) more();
+    scroller.unobserve(end); scroller.observe(end);
+  }, () => { if (mine === run) status.textContent = 'Search inside files failed. Showing name matches.'; }), 500);
+}
+$('go').onclick = () => { if ($('q').value.trim()) search(); else $('q').focus(); };
+$('q').oninput = search;
+$('refresh').onclick = () => {
+  say('Reading the folder…'); $('refresh').disabled = true;
+  const done = () => $('refresh').disabled = false;
+  server('refreshIndex', null, json => { done(); show(json); say('Folder updated'); updateSaved(); }, done);
+};
+$('offline').onclick = () => {
+  const t = cur, s = state(t.id);
+  if (s === 'ok') return drop(t.id).then(() => say('Removed from this device'));
+  const f = files.find(x => x.id === t.id), stamp = f ? f.modified : '';
+  fetchPdf(t.id, true).then(async data => {
+    const ok = await keep(t, stamp, data);
+    if (ok && s === 'old' && cur === t) { t.doc = null; select(t); }
+    say(ok ? t.name + ': available offline' : 'This device could not save the file.');
+  }, e => say(e.message));
+};
+$('down').onclick = () => { const t = cur; download(t.id, t.name).catch(e => say(e.message)); };
+$('folder').onclick = async () => {
+  if (!window.showDirectoryPicker) return say('This browser cannot keep a folder open. Use Chrome or Edge on a computer.');
   let dir;
   try { dir = await showDirectoryPicker({ id: 'library', mode: 'read' }); } catch (e) { if (e.name !== 'AbortError') say(e.message); return; }
-  root = dir; current = null; listing = stamp = ''; open.clear(); $('view').hidden = true; say('');
-  await store('root', dir); await store('file', null);
-  useRoot(); scan();
+  [...tabs].forEach(closeTab); stampsNow.clear(); openDirs.clear();
+  if (scanning) await scanning.catch(() => {});
+  root = dir; await store('root', dir); say(''); loadIndex();
 };
-function useRoot() { $('name').textContent = root.name; $('pick').textContent = 'Change'; }
-const check = () => { if (document.visibilityState === 'visible' && !document.hidden) scan(); };
-// Skip the timer while another app is showing in the Hub.
-const onScreen = () => !window.frameElement || getComputedStyle(window.frameElement).visibility !== 'hidden';
-setInterval(() => { if (onScreen()) check(); }, 5000);
-addEventListener('focus', check);
-document.addEventListener('visibilitychange', check);
-// Numpad keys still switch apps while you are on this page.
+$('allow').onclick = async () => { if (await root.requestPermission({ mode: 'read' }) === 'granted') { say(''); loadIndex(); } };
+$('addFiles').onclick = () => $('pickFiles').click();
+$('addFolder').onclick = () => $('pickFolder').click();
+$('pickFiles').onchange = e => addLocal(e.target, false);
+$('pickFolder').onchange = e => addLocal(e.target, true);
+if (!('webkitdirectory' in $('pickFolder'))) $('addFolder').hidden = true;
+$('q').onkeydown = e => { if (e.key === 'Enter') search(); };
+$('find').onkeydown = e => { if (e.key === 'Enter') find(e.shiftKey ? -1 : 1); };
+$('find').oninput = () => { if (cur && !$('find').value) { cur.word = ''; cur.hit = null; repaint(cur); say(''); } };
+const menu = open => { $('menu').hidden = !open; $('more').setAttribute('aria-expanded', open); };
+$('more').onclick = () => menu($('menu').hidden);
+$('menu').addEventListener('click', e => { if (e.target.closest('button')) menu(false); });
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#menu, #more')) menu(false); if (!e.target.closest('#switch')) tabList(false); });
+['pointerup', 'pointercancel'].forEach(type => document.addEventListener(type, () =>
+  document.querySelectorAll('.textLayer.selecting').forEach(x => x.classList.remove('selecting'))));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { menu(false); tabList(false); } });
+$('peek').onclick = () => sidebar(document.body.classList.contains('nosb'));
+$('findGo').onclick = () => find(1); $('findPrev').onclick = () => find(-1); $('chapters').onclick = chapters;
+$('prev').onclick = () => move(cur.page - 1);
+$('next').onclick = () => move(cur.page + 1);
+$('page').onchange = () => move(+$('page').value || 1);
+$('in').onclick = () => zoomBy(1.25);
+$('out').onclick = () => zoomBy(.8);
+$('reset').onclick = () => setView(isFlow(cur.mode) ? cur.mode : 'width');
+document.querySelectorAll('[data-fit]').forEach(b => b.onclick = () => setView(b.dataset.fit));
+document.querySelectorAll('[data-icon]').forEach(b => icon(b, b.dataset.icon));
+$('drive').onclick = () => window.open('https://drive.google.com/file/d/' + cur.id + '/view');
+$('close').onclick = () => closeTab(cur);
+$('current').onclick = () => tabList($('tabs').hidden);
+$('mark').onclick = () => {
+  if (!cur || !cur.doc) return say('Wait for the document to open, then bookmark.');
+  const b = { key: 'bm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), id: cur.id, name: cur.name,
+    page: cur.page, top: cur.top, y: cur.y, x: cur.x, folder: '', label: 'Page ' + cur.page };
+  const put = () => { showMarks(bm.filter(x => x.key !== b.key).concat({ ...b })); queue('addBookmark', b); };
+  put(); say('Bookmark saved. Rename it or choose a folder if you like.');
+  const form = $('markForm'); form.textContent = '';
+  const box = el('input', form); box.value = b.label; box.setAttribute('aria-label', 'Bookmark name');
+  const where = folderSelect(form, '');
+  const done = () => {
+    const label = box.value.trim().slice(0, 120) || b.label;
+    if (label !== b.label || where.value !== b.folder) { b.label = label; b.folder = where.value; openFolders.add(b.folder); put(); }
+    form.textContent = ''; say('');
+  };
+  el('button', form, '', 'Done').onclick = done;
+  box.onkeydown = e => { if (e.key === 'Enter') done(); };
+  box.select();
+};
+$('star').onclick = $('mark').onclick;
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.bmk, .acts')) closeActions(); });
+// Show the copy on this device first, then update from Drive.
+let shown = '', waited = 0;
+const note = t => { if (!shown) $('tree').textContent = t; };
+function show(json) {
+  if (!json || json === shown) return;
+  const first = !shown;
+  useIndex(json); shown = json;
+  if (first) resumeSearch();
+}
+function resumeSearch() {
+  if (was.panel !== 'results' || !$('q').value || $('q').value !== was.q) return;
+  const shut = document.body.classList.contains('nosb');
+  search(); if (shut) sidebar(false, true);
+}
+const timer = setInterval(() => {
+  if (shown) return clearInterval(timer);
+  waited += 5;
+  if (scanning) note('Reading your folder, ' + waited + ' seconds…');
+}, 5000);
+// Show a new version of a document that is open.
+function reload(id) {
+  const t = tabs.find(t => t.id === id);
+  if (!t || !t.doc) return;
+  t.doc.destroy(); t.doc = null; t.loading = false;
+  if (t === cur) select(t);
+}
+// Replace saved copies of Drive files that have changed since they were saved.
+let updating = false;
+async function updateSaved() {
+  if (updating || !ready || !navigator.onLine) return;
+  updating = true;
+  try {
+    await savedReady;
+    for (const f of files.filter(f => saved[f.id] && stamps[f.id] && f.modified !== stamps[f.id])) {
+      const data = await fetchPdf(f.id).catch(() => null);
+      if (data && saved[f.id] && await keep(f, f.modified, data)) { reload(f.id); say('Updated: ' + f.name); }
+    }
+  } finally { updating = false; }
+}
+// Look for a newer index when you come back to the app, and every 10 minutes while it is on screen.
+function checkIndex() {
+  if (!ready || !root || document.visibilityState !== 'visible' || (window.frameElement && getComputedStyle(window.frameElement).visibility === 'hidden')) return;
+  call('getIndex').then(json => { show(json); updateSaved(); }, () => {});
+}
+document.addEventListener('visibilitychange', checkIndex);
+window.addEventListener('online', checkIndex);
+setInterval(checkIndex, 15000);
+addEventListener('focus', checkIndex);
+function loadIndex() {
+  server('getIndex', null, json => { show(json); updateSaved(); }, e => note(e.message));
+}
+window.addEventListener('error', e => say('App error: ' + e.message));
+window.addEventListener('unhandledrejection', e => say('App error: ' + (e.reason && e.reason.message || e.reason)));
+const savedReady = store('saved').then(async x => {
+  Object.assign(saved, x); Object.assign(stamps, await store('stamps'));
+  // Copies saved before this change: read their version once.
+  for (const id in saved) if (!stamps[id]) { const c = await store('pdf_' + id); if (c) stamps[id] = c.stamp; }
+  const kept = await store('device');
+  if (kept) device = kept;
+  const older = Object.keys(saved).filter(isLocal);
+  if (older.length) {
+    older.forEach(id => {
+      if (!device.files.some(f => f.id === id)) device.files.push({ id, name: saved[id], path: '', loose: true });
+      delete saved[id]; delete stamps[id];
+    });
+    await store('device', device); await store('saved', saved); await store('stamps', stamps);
+  }
+  showSaved(); drawDevice();
+});
+try {
+  (JSON.parse(localStorage.getItem('dev:tabs2')) || []).forEach(([id, name, pdf, page]) => pdf && tabs.push({ id, name, pdf, ...viewOf(places[id] || {}), ...spotOf(places[id] || { page }) }));
+} catch (e) {}
+drawTabs();
+if (was.q) $('q').value = was.q;
+if (was.mode !== undefined) {
+  $('mode').value = was.mode;
+  document.querySelectorAll('#modes button').forEach(x => x.classList.toggle('on', x.dataset.m === was.mode));
+}
+if (['tree', 'results', 'marks'].includes(was.panel)) panel(was.panel);
+// Reopen the document you were reading, from the copy on this device when there is one.
+savedReady.catch(() => {}).then(() => {
+  const t = !cur && tabs.find(t => t.id === was.doc);
+  if (t) select(t);
+  viewReady = true;
+  LISTS.forEach(id => $(id).scrollTop = scrolls[id] || 0);
+});
+// Show bookmarks kept on this device at once, then update from the account.
+const kept = load('state', {});
+off = new Set(kept.excluded || []); bmFolders = kept.bmFolders || []; bm = kept.marks || []; replay(); showMarks(bm);
+call('start').then(s => {
+  off = new Set(s.excluded); bmFolders = s.bmFolders || []; bm = s.marks || []; replay(); showMarks(bm);
+  if (shown) redrawTree();
+}, e => { say('Could not load bookmarks: ' + e.message); })
+  // Waiting changes are sent only after this, so the reply above cannot undo them.
+  .finally(() => { ready = true; pump(); loadIndex(); });
+</script>
+<script>
 addEventListener('keydown', e => {
   const m = /^Numpad([0-9])$/.exec(e.code);
-  if (m && parent !== window && parent.hubKey) { e.preventDefault(); parent.hubKey(Number(m[1])); }
-});
-(async () => {
-  if (!window.showDirectoryPicker) { $('pick').hidden = true; return say('This browser cannot keep a folder open. Use the Device section in Aviation Library.'); }
-  root = await store('root') || null;
-  if (!root) return;
-  useRoot(); current = await store('file') || null; scan();
-})();
+  if (m && parent !== window && parent.hubKey && !e.target.closest('input, textarea, select')) { e.preventDefault(); parent.hubKey(Number(m[1])); }
+}, true);
 </script>
 </body>
 </html>
