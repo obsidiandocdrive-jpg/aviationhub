@@ -73,6 +73,14 @@ function draw(list) {
   let last = 0; try { last = Number(localStorage.getItem('tab')) || 0; } catch (e) {}
   show(apps[last] && !apps[last].newTab ? last : 0);
 }
+addEventListener('keydown', e => {
+  const m = /^Numpad([0-9])$/.exec(e.code);
+  if (!m) return;
+  const n = Number(m[1]);
+  if (n === 0) return open_($('side').hidden);
+  const i = Math.floor((n - 1) / 3);
+  if (apps[i]) show(i);
+});
 let saved = null;
 try { saved = JSON.parse(localStorage.getItem('apps')); if (saved) draw(saved); } catch (e) {}
 if (!HUB) $('msg').textContent = 'Add your hub link in index.html and redeploy.';
