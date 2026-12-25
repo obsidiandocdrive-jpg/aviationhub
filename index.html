@@ -8,34 +8,59 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <style>
-body{margin:0;font-family:system-ui,sans-serif;background:#0b1f5c;color:#fff;padding:calc(24px + env(safe-area-inset-top)) 16px 24px}
-a{display:block;margin:12px 0;padding:22px 18px;background:#fff;color:#0b1f5c;border-left:8px solid #ffb300;border-radius:8px;font-size:18px;font-weight:600;text-decoration:none}
+html,body{margin:0;height:100%;font-family:system-ui,sans-serif}
+body{display:flex;flex-direction:column;height:100dvh;background:#0b1f5c;color:#fff;padding-top:env(safe-area-inset-top);box-sizing:border-box}
+header{display:flex;justify-content:space-between;padding:8px 12px;font-size:14px}
+a{color:#fff}
+main{flex:1;position:relative;background:#fff;color:#000}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+main p{margin:0;padding:24px}
+[hidden]{display:none}
+nav{display:flex;padding-bottom:env(safe-area-inset-bottom)}
+button{flex:1;border:0;border-top:3px solid transparent;background:none;color:#b9c4e6;padding:12px 4px;font:inherit;font-size:13px}
+button[aria-current="true"]{color:#fff;border-top-color:#ffb300;font-weight:600}
 </style>
 </head>
 <body>
-<h1>Aviation Hub</h1>
+<header><strong id="title">Aviation Hub</strong><a id="ext" target="_blank" rel="noopener" hidden>Open in browser</a></header>
+<main id="main"><p id="msg">Loading your apps…</p></main>
 <nav id="nav"></nav>
-<p id="msg">Loading your apps…</p>
 <script>
 // Paste the /exec link of the NEW Apps Script project here.
-const HUB = 'https://script.google.com/macros/s/AKfycbywifMhv24AxF0D4CJy91akrdRYbFsSH8exUXzKk-QLIvTrIkOnUMTaRpJOBV5TLL2J/exec';
-const nav = document.getElementById('nav'), msg = document.getElementById('msg');
-function draw(apps) {
-  nav.textContent = '';
-  apps.forEach(x => {
-    const a = document.createElement('a');
-    a.textContent = x.name; a.href = x.url; a.target = '_blank'; a.rel = 'noopener';
-    nav.appendChild(a);
+const HUB = '';
+const $ = id => document.getElementById(id);
+let apps = [], frames = [];
+function show(i) {
+  const a = apps[i];
+  if (!frames[i]) {
+    const f = frames[i] = document.createElement('iframe');
+    f.src = a.url; f.title = a.name;
+    f.allow = 'clipboard-read; clipboard-write; fullscreen';
+    $('main').appendChild(f);
+  }
+  frames.forEach((f, j) => { if (f) f.hidden = j !== i; });
+  $('title').textContent = a.name;
+  $('ext').href = a.url; $('ext').hidden = false;
+  [...$('nav').children].forEach((b, j) => b.setAttribute('aria-current', j === i));
+}
+function draw(list) {
+  if (JSON.stringify(list) === JSON.stringify(apps)) return;
+  frames.forEach(f => f && f.remove());
+  apps = list; frames = []; $('nav').textContent = ''; $('msg').hidden = true;
+  apps.forEach((a, i) => {
+    const b = document.createElement('button');
+    b.textContent = a.name; b.onclick = () => show(i);
+    $('nav').appendChild(b);
   });
-  msg.textContent = '';
+  show(0);
 }
 let saved = null;
 try { saved = JSON.parse(localStorage.getItem('apps')); if (saved) draw(saved); } catch (e) {}
-if (!HUB) msg.textContent = 'Add your hub link in index.html and redeploy.';
-else fetch(HUB).then(r => r.json()).then(apps => {
-  draw(apps);
-  try { localStorage.setItem('apps', JSON.stringify(apps)); } catch (e) {}
-}).catch(() => { if (!saved) msg.textContent = 'Could not load your apps. Check the hub link and your connection, then reopen.'; });
+if (!HUB) $('msg').textContent = 'Add your hub link in index.html and redeploy.';
+else fetch(HUB).then(r => r.json()).then(list => {
+  draw(list);
+  try { localStorage.setItem('apps', JSON.stringify(list)); } catch (e) {}
+}).catch(() => { if (!saved) $('msg').textContent = 'Could not load your apps. Check the hub link and your connection, then reopen.'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
