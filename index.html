@@ -140,38 +140,53 @@ addEventListener('message', e => {
 });
 // One scan at a time.
 function scan() { return scanLine = scanLine.then(readWanted, readWanted); }
+// The whole tree is read in the background, a few folders at a time.
+const cache = new Map();   // path -> what is in that folder, oldest read first
+const BATCH = 20;
+function tree() {
+  const out = [], dirs = [], listed = [], todo = [];
+  const walk = path => {
+    const c = cache.get(path);
+    if (c === undefined) return todo.push(path);   // not read yet
+    if (!c) return;                                // could not be read
+    listed.push(path); out.push(...c.found);
+    c.sub.forEach(d => { dirs.push(d); walk(d); });
+  };
+  walk('');
+  return { out, dirs, listed, todo };
+}
+async function readFolder(dir, path) {
+  let d = dir;
+  for (const part of path ? path.split('/') : []) d = await d.getDirectoryHandle(part);
+  const pdfs = [], sub = [];
+  for await (const h of d.values()) {
+    if (h.kind === 'directory') sub.push(path ? path + '/' + h.name : h.name);
+    else if (/\.pdf$/i.test(h.name)) pdfs.push(h);
+  }
+  const got = await Promise.all(pdfs.map(h => h.getFile().catch(() => null)));
+  return { sub, found: got.filter(Boolean).map(file => ({ path, file })) };
+}
 async function readWanted() {
   const dir = folder; if (!dir) return;
   if (await dir.queryPermission({ mode: 'read' }) !== 'granted') return prompt_('Allow access to ' + dir.name);
-  if (lastDir && !(await lastDir.isSameEntry(dir))) { wanted = new Set(['']); files = null; signature = ''; }
+  if (lastDir && !(await lastDir.isSameEntry(dir))) { wanted = new Set(['']); cache.clear(); files = null; signature = ''; }
   lastDir = dir;
-  const out = [], dirs = [], listed = [];
-  for (const path of [...wanted]) {
-    try {
-      let d = dir;
-      for (const part of path ? path.split('/') : []) d = await d.getDirectoryHandle(part);
-      const found = [], sub = [];
-      for await (const h of d.values()) {
-        if (h.kind === 'directory') sub.push(path ? path + '/' + h.name : h.name);
-        else if (/\.pdf$/i.test(h.name)) found.push(h);
-      }
-      const got = await Promise.all(found.map(h => h.getFile().catch(() => null)));
-      got.forEach(file => { if (file) out.push({ path, file }); });
-      dirs.push(...sub); listed.push(path);
-    } catch (e) {
-      if (!path) throw e;
-      // Gone or renamed: read its parent so the library drops it.
-      wanted.delete(path);
-      const up = path.split('/').slice(0, -1).join('/');
-      if (!wanted.has(up)) { wanted.add(up); setTimeout(scan); }
-    }
+  // Unread folders come first. After that, the ones read longest ago are checked for changes.
+  const todo = tree().todo;
+  const batch = (todo.length ? todo : [...cache.keys()]).slice(0, BATCH);
+  for (const path of new Set([...wanted, ...batch])) {
+    let result = null;
+    try { result = await readFolder(dir, path); }
+    catch (e) { if (!path) throw e; wanted.delete(path); }
+    cache.delete(path); cache.set(path, result);
   }
   if (dir !== folder) return;
   prompt_();
-  out.sort(order);
-  const now = JSON.stringify([listed, dirs, out.map(f => [f.path, f.file.name, f.file.size, f.file.lastModified])]);
-  if (files && now === signature) return;
-  files = out; hubDirs = dirs; hubListed = listed; signature = now; sendAll();
+  const t = tree();
+  t.out.sort(order);
+  const now = JSON.stringify([t.listed, t.dirs, t.out.map(f => [f.path, f.file.name, f.file.size, f.file.lastModified])]);
+  if (!files || now !== signature) { files = t.out; hubDirs = t.dirs; hubListed = t.listed; signature = now; sendAll(); }
+  if (t.todo.length && askers.size && document.visibilityState === 'visible') setTimeout(sync, 100);
 }
 function sync() {
   return scanning || (scanning = scan()
