@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.vercel.aviationhub_one.twa",
+        "sha256_cert_fingerprints": ["72:E3:09:36:C5:59:43:DB:C8:0B:CE:6B:50:F3:73:C3:EF:D2:53:4F:3C:AA:32:40:87:FF:14:5D:63:E2:2E:24"]
+      }
+    }]
