@@ -14,19 +14,23 @@
       t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error);
     });
   }
+  const natural = new Intl.Collator(undefined, { numeric: true }).compare;
   const clean = s => s.replace(/\s+/g, ' ').toLowerCase();
   function answer(win) {
     if (win.closed) return last.delete(win);
-    const { q, mode } = last.get(win), phrase = clean(q.replace(/"/g, ''));
+    const { q, mode, sort, desc } = last.get(win), phrase = clean(q.replace(/"/g, ''));
     const words = mode === 'exact' || /^".+"$/.test(q) ? [phrase] : phrase.split(' ');
-    if (!flat) flat = data.flatMap(([path, names]) => names.map(n => [clean(n), n, path, clean(path)]));
-    const results = []; let total = 0;
-    for (const [low, name, path, lowPath] of flat) {
+    if (!flat) flat = data.flatMap(([path, names]) => names.map(n => { const [name, time] = Array.isArray(n) ? n : [n, 0]; return [clean(name), name, path, clean(path), time]; }));
+    const found = [];
+    for (const [low, name, path, lowPath, time] of flat) {
       const text = mode === 'path' ? low + ' ' + lowPath : low;
       if (!words.every(w => text.includes(w))) continue;
-      total++; if (results.length < MAX) results.push([path, name]);
+      found.push([path, name, time]);
     }
-    win.postMessage({ hubResults: { q, mode, results, total, count: flat.length, building, access } }, askers.get(win));
+    // Sort every match before cutting the list to the first 200.
+    found.sort((a, b) => ((sort === 'modified' ? a[2] - b[2] : sort === 'path' ? natural(a[0], b[0]) : 0) || natural(a[1], b[1])) * (desc ? -1 : 1));
+    const results = found.slice(0, MAX), total = found.length;
+    win.postMessage({ hubResults: { q, mode, sort, desc, results, total, count: flat.length, building, access } }, askers.get(win));
   }
   const tell = () => { flat = null; last.forEach((q, win) => answer(win)); };
 
@@ -41,11 +45,16 @@
       try {
         for await (const h of handle.values()) {
           if (h.kind === 'directory') subs.push([path ? path + '/' + h.name : h.name, h]);
-          else if (/\.pdf$/i.test(h.name)) names.push(h.name);
+          else if (/\.pdf$/i.test(h.name)) names.push(h);
         }
       } catch (e) {
         if (await dir.queryPermission({ mode: 'read' }) !== 'granted') return;
         if (!path) throw e;
+      }
+      // Read each file's modified date, 100 at a time.
+      for (let i = 0; i < names.length; i += 100) {
+        const part = await Promise.all(names.slice(i, i + 100).map(async h => [h.name, await h.getFile().then(f => f.lastModified, () => 0)]));
+        names.splice(i, part.length, ...part);
       }
       queue.pop(); for (const s of subs) queue.push(s);
       if (names.length) out.push([path, names]);
@@ -82,7 +91,7 @@
   addEventListener('message', e => {
     const s = e.data && e.data.hubSearch;
     if (!s || typeof s.q !== 'string' || !askers.has(e.source) || e.origin !== askers.get(e.source)) return;
-    last.set(e.source, { q: s.q, mode: s.mode }); answer(e.source); tick();
+    last.set(e.source, { q: s.q, mode: s.mode, sort: s.sort, desc: s.desc }); answer(e.source); tick();
   });
   setInterval(tick, 3000); tick();
 })();
