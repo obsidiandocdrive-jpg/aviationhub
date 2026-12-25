@@ -14,22 +14,37 @@ main{position:relative;height:100%;background:#fff}
 iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 main p{margin:0;padding:24px}
 [hidden]{display:none!important}
-#menu{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));width:46px;height:46px;border:2px solid #ffb300;border-radius:50%;background:#0b1f5c;color:#fff;font-size:24px;opacity:.75;z-index:3}
-#shade{position:fixed;inset:0;background:#0007;z-index:4}
-aside{position:fixed;top:0;bottom:0;right:0;width:min(280px,82vw);background:#0b1f5c;color:#fff;z-index:5;padding:calc(18px + env(safe-area-inset-top)) 12px 18px;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;overflow:auto}
-aside h2{margin:0 8px 12px;font-size:18px}
-nav{display:flex;flex-direction:column;gap:6px}
-nav button,aside a{display:flex;align-items:center;gap:12px;border:0;border-left:4px solid transparent;border-radius:6px;background:none;color:#fff;padding:13px 10px;font:inherit;text-align:left;text-decoration:none}
-nav button[aria-current="true"]{background:#ffffff1f;border-left-color:#ffb300;font-weight:600}
-svg{width:24px;height:24px;flex:none;fill:none;stroke:#ffb300;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-aside a{margin-top:auto;font-size:14px}
+#menu{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));width:34px;height:34px;padding:0;display:grid;place-items:center;border:1px solid #d9dee7;border-radius:8px;background:#ffffffeb;box-shadow:0 1px 3px #0f172a1f;opacity:.6;z-index:3;cursor:pointer}
+#menu:hover,#menu:focus-visible{opacity:1;border-color:#1f3864}
+#menu svg{width:18px;height:18px;fill:#1f3864;stroke:none}
+#shade{position:fixed;inset:0;background:#0f172a33;z-index:4}
+aside{position:fixed;top:0;bottom:0;right:0;width:min(272px,84vw);box-sizing:border-box;display:flex;flex-direction:column;background:#fafbfc;color:#3d4a5c;border-left:1px solid #e3e6eb;box-shadow:-8px 0 24px #0f172a1a;z-index:5;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom);overflow:auto;animation:in .18s ease-out}
+@keyframes in{from{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){aside{animation:none}}
+header{display:flex;align-items:center;gap:12px;padding:18px 6px 16px;border-bottom:1px solid #e3e6eb}
+header img{width:38px;height:38px;border-radius:8px}
+header h2{flex:1;margin:0;font-size:17px;font-weight:700;color:#1f3864}
+#close{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:6px;background:none;cursor:pointer}
+h3{margin:18px 10px 8px;font-size:12px;font-weight:600;color:#7b8496}
+nav{display:flex;flex-direction:column;gap:2px}
+nav button,aside a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 10px;border:0;border-left:3px solid transparent;border-radius:6px;background:none;color:inherit;font:500 14.5px system-ui,sans-serif;text-align:left;text-decoration:none;cursor:pointer}
+nav button:hover,aside a:hover,#close:hover{background:#f0f3f8}
+nav button[aria-current="true"]{background:#e8eef8;border-left-color:#1f3864;color:#1f3864;font-weight:600}
+button:focus-visible,a:focus-visible{outline:2px solid #2f6fd6;outline-offset:-2px}
+svg{width:20px;height:20px;flex:none;fill:none;stroke:#7b8496;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-current="true"] svg{stroke:#1f3864}
+footer{margin-top:auto;padding:8px 0;border-top:1px solid #e3e6eb;display:flex;flex-direction:column}
 </style>
 </head>
 <body>
 <main id="main"><p id="msg">Loading your apps…</p></main>
-<button id="menu" aria-label="Switch app">⋮</button>
+<button id="menu" aria-label="Switch app" title="Switch app"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button>
 <div id="shade" hidden></div>
-<aside id="side" hidden><h2>Aviation Hub</h2><nav id="nav"></nav><a id="ext" target="_blank" rel="noopener" hidden>Open in browser</a></aside>
+<aside id="side" hidden>
+<header><img src="hub-192.png" alt=""><h2>Aviation Hub</h2><button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+<h3>Apps</h3><nav id="nav"></nav>
+<footer><a id="ext" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>Open in browser</a></footer>
+</aside>
 <script>
 // Paste the /exec link of the NEW Apps Script project here.
 const HUB = 'https://script.google.com/macros/s/AKfycbywifMhv24AxF0D4CJy91akrdRYbFsSH8exUXzKk-QLIvTrIkOnUMTaRpJOBV5TLL2J/exec';
@@ -42,7 +57,7 @@ const ICONS = [
 let apps = [], frames = [];
 function open_(yes) { $('side').hidden = $('shade').hidden = !yes; }
 $('menu').onclick = () => open_(true);
-$('shade').onclick = () => open_(false);
+$('shade').onclick = $('close').onclick = () => open_(false);
 function show(i) {
   const a = apps[i];
   open_(false);
@@ -83,6 +98,7 @@ function hubSwipe(d) {
   if (apps.length) show((cur + d + apps.length) % apps.length);
 }
 addEventListener('keydown', e => {
+  if (e.key === 'Escape') open_(false);
   const m = /^Numpad([0-9])$/.exec(e.code);
   if (m) hubKey(Number(m[1]));
 });
