@@ -64,7 +64,8 @@ const ICONS = [
 // Folder reading works in Chrome and Edge on a computer.
 const CAN = !!window.showDirectoryPicker && !/Android/i.test(navigator.userAgent);
 // The separate page. Once the library shows your folder, change this to: const LOCAL = [];
-const LOCAL = CAN ? [{ name: 'Device files', url: 'device.html' }] : [];
+//const LOCAL = CAN ? [{ name: 'Device files', url: 'device.html' }] : []; //add device
+const LOCAL = [];
 let apps = [], frames = [];
 function open_(yes) { $('side').hidden = $('shade').hidden = !yes; }
 $('menu').onclick = () => open_(true);
