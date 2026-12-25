@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1f5c">
+<title>Aviation Hub</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#0b1f5c;color:#fff;padding:calc(24px + env(safe-area-inset-top)) 16px 24px}
+a{display:block;margin:12px 0;padding:22px 18px;background:#fff;color:#0b1f5c;border-left:8px solid #ffb300;border-radius:8px;font-size:18px;font-weight:600;text-decoration:none}
+</style>
+</head>
+<body>
+<h1>Aviation Hub</h1>
+<nav id="nav"></nav>
+<p id="msg">Loading your apps…</p>
+<script>
+// Paste the /exec link of the NEW Apps Script project here.
+const HUB = 'https://script.google.com/macros/s/AKfycbywifMhv24AxF0D4CJy91akrdRYbFsSH8exUXzKk-QLIvTrIkOnUMTaRpJOBV5TLL2J/exec';
+const nav = document.getElementById('nav'), msg = document.getElementById('msg');
+function draw(apps) {
+  nav.textContent = '';
+  apps.forEach(x => {
+    const a = document.createElement('a');
+    a.textContent = x.name; a.href = x.url; a.target = '_blank'; a.rel = 'noopener';
+    nav.appendChild(a);
+  });
+  msg.textContent = '';
+}
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem('apps')); if (saved) draw(saved); } catch (e) {}
+if (!HUB) msg.textContent = 'Add your hub link in index.html and redeploy.';
+else fetch(HUB).then(r => r.json()).then(apps => {
+  draw(apps);
+  try { localStorage.setItem('apps', JSON.stringify(apps)); } catch (e) {}
+}).catch(() => { if (!saved) msg.textContent = 'Could not load your apps. Check the hub link and your connection, then reopen.'; });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
