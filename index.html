@@ -243,5 +243,6 @@ else fetch(HUB).then(r => r.json()).then(list => {
 }).catch(() => { if (!saved) $('msg').textContent = 'Could not load your apps. Check the hub link and your connection, then reopen.'; });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
+<script src="hub-search.js"></script>
 </body>
 </html>
