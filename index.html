@@ -121,41 +121,55 @@ function label() {
   $('pickText').textContent = folder ? 'Device folder: ' + folder.name : 'Choose device folder';
 }
 function prompt_(text) { $('allow').textContent = text || ''; $('allow').hidden = !text; }
-let partial = false;   // true while the first scan of a folder is still running
+// Reads only the top folder and the folders opened in the library.
+let wanted = new Set(['']), lastDir = null, hubDirs = [], hubListed = [], scanLine = Promise.resolve();
 function send(win) {
   if (win.closed) return askers.delete(win);
   if (folder && !files) return;   // not read yet: the library keeps its last list
-  win.postMessage({ hubFiles: folder ? { name: folder.name, files, partial } : null }, askers.get(win));
+  win.postMessage({ hubFiles: folder ? { name: folder.name, files, dirs: hubDirs, listed: hubListed } : null }, askers.get(win));
 }
 const sendAll = () => [...askers.keys()].forEach(send);
 const order = (a, b) => (a.path + '/' + a.file.name).localeCompare(b.path + '/' + b.file.name);
-// Reads the top folder first, then one level at a time.
-async function scan() {
+// The library asks for a folder when you open it.
+addEventListener('message', e => {
+  const path = e.data && e.data.hubList;
+  if (typeof path !== 'string' || !askers.has(e.source) || e.origin !== askers.get(e.source)) return;
+  wanted.add(path); scan();
+});
+// One scan at a time.
+function scan() { return scanLine = scanLine.then(readWanted, readWanted); }
+async function readWanted() {
   const dir = folder; if (!dir) return;
   if (await dir.queryPermission({ mode: 'read' }) !== 'granted') return prompt_('Allow access to ' + dir.name);
-  const out = [], queue = [[dir, '']], first = !files;
-  let sent = 0;
-  for (let i = 0; i < queue.length; i++) {
-    const [d, path] = queue[i], found = [];
+  if (lastDir && !(await lastDir.isSameEntry(dir))) { wanted = new Set(['']); files = null; signature = ''; }
+  lastDir = dir;
+  const out = [], dirs = [], listed = [];
+  for (const path of [...wanted]) {
     try {
+      let d = dir;
+      for (const part of path ? path.split('/') : []) d = await d.getDirectoryHandle(part);
+      const found = [], sub = [];
       for await (const h of d.values()) {
-        if (h.kind === 'directory') queue.push([h, path ? path + '/' + h.name : h.name]);
+        if (h.kind === 'directory') sub.push(path ? path + '/' + h.name : h.name);
         else if (/\.pdf$/i.test(h.name)) found.push(h);
       }
-    } catch (e) { if (!i) throw e; }
-    const read = await Promise.all(found.map(h => h.getFile().catch(() => null)));
-    read.forEach(file => { if (file) out.push({ path, file }); });
-    if (dir !== folder) return;
-    // Show what has been found so far: at once, then about every 2 seconds.
-    if (first && out.length && i < queue.length - 1 && Date.now() - sent > 2000) {
-      prompt_(); files = [...out].sort(order); partial = true; sendAll(); sent = Date.now();
+      const got = await Promise.all(found.map(h => h.getFile().catch(() => null)));
+      got.forEach(file => { if (file) out.push({ path, file }); });
+      dirs.push(...sub); listed.push(path);
+    } catch (e) {
+      if (!path) throw e;
+      // Gone or renamed: read its parent so the library drops it.
+      wanted.delete(path);
+      const up = path.split('/').slice(0, -1).join('/');
+      if (!wanted.has(up)) { wanted.add(up); setTimeout(scan); }
     }
   }
+  if (dir !== folder) return;
   prompt_();
   out.sort(order);
-  const now = JSON.stringify(out.map(f => [f.path, f.file.name, f.file.size, f.file.lastModified]));
-  if (files && !partial && now === signature) return;
-  files = out; partial = false; signature = now; sendAll();
+  const now = JSON.stringify([listed, dirs, out.map(f => [f.path, f.file.name, f.file.size, f.file.lastModified])]);
+  if (files && now === signature) return;
+  files = out; hubDirs = dirs; hubListed = listed; signature = now; sendAll();
 }
 function sync() {
   return scanning || (scanning = scan()
