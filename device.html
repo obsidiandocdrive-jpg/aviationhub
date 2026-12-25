@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Device files</title>
+<style>
+html,body{margin:0;height:100%}
+body{display:flex;font:14px/1.4 system-ui,sans-serif;color:#1b2b36;background:#e9edf0}
+aside{width:300px;max-width:45%;flex:none;display:flex;flex-direction:column;background:#f8fafd;border-right:1px solid #d5dde2}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #d5dde2;background:#fff}
+h1{flex:1;min-width:0;margin:0;font-size:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+button{font:inherit;color:inherit;cursor:pointer}
+header button,#allow{flex:none;padding:5px 12px;border:1px solid #d5dde2;border-radius:10px;background:#fff}
+#list{flex:1;overflow:auto;padding:6px 8px 60px}
+.item{display:flex;align-items:center;gap:8px;width:100%;padding:7px 8px;border:0;border-radius:8px;background:none;text-align:left;overflow-wrap:anywhere}
+.item:hover{background:#e9eef6}.item.cur{background:#c2e7ff}
+.kids{margin-left:18px}
+svg{width:18px;height:18px;flex:none;fill:none;stroke:#d93025;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dir{font-weight:600}.dir svg{stroke:#5f6368;fill:#5f6368}
+main{flex:1;min-width:0;display:flex;flex-direction:column}
+#msg{margin:0;padding:12px;color:#1668a8}#msg:empty{display:none}
+#allow{margin:8px 12px}
+iframe{flex:1;width:100%;border:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<aside>
+  <header><h1 id="name">Device files</h1><button id="pick">Choose folder</button></header>
+  <button id="allow" hidden></button>
+  <div id="list"></div>
+</aside>
+<main><p id="msg">Choose a folder. It stays listed here and updates by itself. Nothing is uploaded.</p><iframe id="view" title="PDF" hidden></iframe></main>
+<script>
+const $ = id => document.getElementById(id);
+const open = new Set();
+let root = null, current = null, url = '', stamp = '', listing = '', scanning = false;
+const db = new Promise((ok, no) => {
+  const r = indexedDB.open('device-files', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
+async function store(key, value) {
+  const s = (await db).transaction('kv', value === undefined ? 'readonly' : 'readwrite').objectStore('kv');
+  return new Promise(ok => {
+    const r = value === undefined ? s.get(key) : s.put(value, key);
+    r.onsuccess = () => ok(r.result); r.onerror = () => ok();
+  });
+}
+const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true });
+// Reads the top folder and any folders you have opened.
+async function read(dir, path) {
+  const dirs = [], files = [];
+  for await (const h of dir.values()) {
+    if (h.kind === 'file') { if (/\.pdf$/i.test(h.name)) files.push({ name: h.name, path: path + h.name, handle: h }); continue; }
+    const d = { name: h.name, path: path + h.name + '/', handle: h };
+    if (open.has(d.path)) d.kids = await read(h, d.path).catch(() => null);
+    dirs.push(d);
+  }
+  return { dirs: dirs.sort(byName), files: files.sort(byName) };
+}
+function item(parent, text, cls, path, fn) {
+  const b = document.createElement('button');
+  b.className = 'item ' + cls; b.dataset.path = path; b.onclick = fn;
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + (cls === 'dir' ? 'M3 6h6l2 2h10v11H3z' : 'M6 3h9l4 4v14H6zM15 3v4h4') + '"/></svg>';
+  b.append(text); parent.append(b); return b;
+}
+function draw(parent, level) {
+  level.dirs.forEach(d => {
+    item(parent, d.name, 'dir', d.path, () => { open.has(d.path) ? open.delete(d.path) : open.add(d.path); scan(); })
+      .setAttribute('aria-expanded', open.has(d.path));
+    if (!d.kids) return;
+    const box = document.createElement('div'); box.className = 'kids'; parent.append(box); draw(box, d.kids);
+  });
+  level.files.forEach(f => item(parent, f.name, 'file', f.path, () => show(f)));
+}
+const mark = () => document.querySelectorAll('.file').forEach(b => b.classList.toggle('cur', !!current && b.dataset.path === current.path));
+const names = l => [l.dirs.map(d => [d.path, d.kids ? names(d.kids) : 0]), l.files.map(f => f.path)];
+const say = t => $('msg').textContent = t;
+let again = false;
+// Redraws only when something has changed, and reloads the open PDF if it was edited.
+async function scan() {
+  if (!root) return;
+  if (scanning) { again = true; return; }
+  scanning = true;
+  try {
+    if (await root.queryPermission({ mode: 'read' }) !== 'granted') return ask();
+    $('allow').hidden = true;
+    const tree = await read(root, ''), now = JSON.stringify([names(tree), [...open]]);
+    if (now !== listing) {
+      listing = now; const at = $('list').scrollTop, box = document.createDocumentFragment();
+      draw(box, tree); if (!box.childNodes.length) box.append('No PDF files in this folder.');
+      $('list').replaceChildren(box); $('list').scrollTop = at; mark();
+    }
+    if (current) await load();
+  } catch (e) {
+    listing = ''; $('list').textContent = ''; say('This folder can no longer be read. It may have been moved or renamed. Choose it again.');
+  } finally {
+    scanning = false;
+    if (again) { again = false; scan(); }
+  }
+}
+async function load() {
+  const target = current;
+  try {
+    const file = await target.handle.getFile(), now = target.path + file.lastModified + ':' + file.size;
+    if (current !== target || now === stamp) return;
+    stamp = now; URL.revokeObjectURL(url);
+    url = URL.createObjectURL(new Blob([file], { type: 'application/pdf' }));
+    // A new frame each time keeps reloads out of the Back button history.
+    const view = $('view').cloneNode(); view.src = url; view.hidden = false; $('view').replaceWith(view);
+    say('');
+  } catch (e) {
+    if (current !== target) return;
+    stamp = ''; $('view').hidden = true; say(target.name + ' is no longer in the folder.');
+  }
+}
+async function show(f) {
+  current = { name: f.name, path: f.path, handle: f.handle }; mark();
+  await store('file', current); await load();
+}
+function ask() {
+  listing = ''; $('list').textContent = '';
+  $('allow').textContent = 'Show files in ' + root.name; $('allow').hidden = false;
+}
+$('allow').onclick = async () => { if (await root.requestPermission({ mode: 'read' }) === 'granted') scan(); };
+$('pick').onclick = async () => {
+  let dir;
+  try { dir = await showDirectoryPicker({ id: 'library', mode: 'read' }); } catch (e) { if (e.name !== 'AbortError') say(e.message); return; }
+  root = dir; current = null; listing = stamp = ''; open.clear(); $('view').hidden = true; say('');
+  await store('root', dir); await store('file', null);
+  useRoot(); scan();
+};
+function useRoot() { $('name').textContent = root.name; $('pick').textContent = 'Change'; }
+const check = () => { if (document.visibilityState === 'visible' && !document.hidden) scan(); };
+// Skip the timer while another app is showing in the Hub.
+const onScreen = () => !window.frameElement || getComputedStyle(window.frameElement).visibility !== 'hidden';
+setInterval(() => { if (onScreen()) check(); }, 5000);
+addEventListener('focus', check);
+document.addEventListener('visibilitychange', check);
+// Numpad keys still switch apps while you are on this page.
+addEventListener('keydown', e => {
+  const m = /^Numpad([0-9])$/.exec(e.code);
+  if (m && parent !== window && parent.hubKey) { e.preventDefault(); parent.hubKey(Number(m[1])); }
+});
+(async () => {
+  if (!window.showDirectoryPicker) { $('pick').hidden = true; return say('This browser cannot keep a folder open. Use the Device section in Aviation Library.'); }
+  root = await store('root') || null;
+  if (!root) return;
+  useRoot(); current = await store('file') || null; scan();
+})();
+</script>
+</body>
+</html>
