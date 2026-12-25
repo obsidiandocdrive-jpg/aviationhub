@@ -53,7 +53,8 @@ function show(i) {
     f.allow = 'clipboard-read; clipboard-write; fullscreen';
     $('main').appendChild(f);
   }
-  frames.forEach((f, j) => { if (f) f.hidden = j !== i; });
+  //frames.forEach((f, j) => { if (f) f.hidden = j !== i; });
+  frames.forEach((f, j) => { if (f) f.style.visibility = j === i ? 'visible' : 'hidden'; });
   $('ext').href = a.url; $('ext').hidden = false;
   [...$('nav').children].forEach((b, j) => b.setAttribute('aria-current', j === i));
   try { localStorage.setItem('tab', i); } catch (e) {}
