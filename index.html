@@ -120,32 +120,41 @@ function label() {
   $('pickText').textContent = folder ? 'Device folder: ' + folder.name : 'Choose device folder';
 }
 function prompt_(text) { $('allow').textContent = text || ''; $('allow').hidden = !text; }
+let partial = false;   // true while the first scan of a folder is still running
 function send(win) {
   if (win.closed) return askers.delete(win);
   if (folder && !files) return;   // not read yet: the library keeps its last list
-  win.postMessage({ hubFiles: folder ? { name: folder.name, files } : null }, askers.get(win));
+  win.postMessage({ hubFiles: folder ? { name: folder.name, files, partial } : null }, askers.get(win));
 }
 const sendAll = () => [...askers.keys()].forEach(send);
-async function walk(dir, path, out) {
-  for await (const h of dir.values()) {
-    if (h.kind === 'directory') await walk(h, path ? path + '/' + h.name : h.name, out).catch(() => {});
-    else if (/\.pdf$/i.test(h.name)) {
-      const file = await h.getFile().catch(() => null);
-      if (file) out.push({ path, file });
-    }
-  }
-}
+const order = (a, b) => (a.path + '/' + a.file.name).localeCompare(b.path + '/' + b.file.name);
+// Reads the top folder first, then one level at a time.
 async function scan() {
   const dir = folder; if (!dir) return;
   if (await dir.queryPermission({ mode: 'read' }) !== 'granted') return prompt_('Allow access to ' + dir.name);
-  const out = [];
-  await walk(dir, '', out);
-  if (dir !== folder) return;
+  const out = [], queue = [[dir, '']], first = !files;
+  let sent = 0;
+  for (let i = 0; i < queue.length; i++) {
+    const [d, path] = queue[i], found = [];
+    try {
+      for await (const h of d.values()) {
+        if (h.kind === 'directory') queue.push([h, path ? path + '/' + h.name : h.name]);
+        else if (/\.pdf$/i.test(h.name)) found.push(h);
+      }
+    } catch (e) { if (!i) throw e; }
+    const read = await Promise.all(found.map(h => h.getFile().catch(() => null)));
+    read.forEach(file => { if (file) out.push({ path, file }); });
+    if (dir !== folder) return;
+    // Show what has been found so far: at once, then about every 2 seconds.
+    if (first && out.length && i < queue.length - 1 && Date.now() - sent > 2000) {
+      prompt_(); files = [...out].sort(order); partial = true; sendAll(); sent = Date.now();
+    }
+  }
   prompt_();
-  out.sort((a, b) => (a.path + '/' + a.file.name).localeCompare(b.path + '/' + b.file.name));
+  out.sort(order);
   const now = JSON.stringify(out.map(f => [f.path, f.file.name, f.file.size, f.file.lastModified]));
-  if (files && now === signature) return;
-  files = out; signature = now; sendAll();
+  if (files && !partial && now === signature) return;
+  files = out; partial = false; signature = now; sendAll();
 }
 function sync() {
   return scanning || (scanning = scan()
