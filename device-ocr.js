@@ -5,8 +5,31 @@
   const viaSync = typeof remote === 'function';   // Device Explorer; the library calls its script directly
   let chain = Promise.resolve(), worker = null;
   const account = (name, arg) => viaSync ? connect().then(() => remote(name, arg)) : call(name, arg, 120000);
-  const scanned = async (doc, n) =>
-    (await (await doc.getPage(n)).getTextContent()).items.map(i => i.str).join('').replace(/\s/g, '').length < 40;
+  const done = new Set(load('ocrDone', [])), hashes = load('ocrIds', {});
+  async function scanned(doc, n) {
+    const p = await doc.getPage(n);
+    if ((await p.getTextContent()).items.map(i => i.str).join('').replace(/\s/g, '').length < 40) return true;
+    // A scan with a hidden text layer: pictures cover most of the page.
+    const { fnArray, argsArray } = await p.getOperatorList(), O = pdfjsLib.OPS, stack = [];
+    const images = [O.paintImageXObject, O.paintInlineImageXObject, O.paintImageMaskXObject, O.paintJpegXObject];
+    const det = m => Math.abs(m[0] * m[3] - m[1] * m[2]);
+    let scale = 1, area = 0;
+    fnArray.forEach((fn, i) => {
+      const a = argsArray[i];
+      if (fn === O.save) stack.push(scale);
+      else if (fn === O.restore) scale = stack.pop() || 1;
+      else if (fn === O.transform) scale *= det(a);
+      else if (fn === O.paintFormXObjectBegin) { stack.push(scale); if (a[0]) scale *= det(a[0]); }
+      else if (fn === O.paintFormXObjectEnd) scale = stack.pop() || 1;
+      else if (images.includes(fn)) area += scale;
+    });
+    const [x0, y0, x1, y1] = p.view;
+    return area > .5 * (x1 - x0) * (y1 - y0);
+  }
+  const hasOcr = id => done.has(hashes[id]) || done.has((byId.get(id) || {}).md5);
+  const markDone = h => { done.add(h); keepLocal('ocrDone', [...done]); };
+  // Which files already have OCR in Drive, from any device.
+  setTimeout(() => account('listOcr').then(list => list.forEach(markDone), () => {}), 4000);
 
   async function picture(doc, n) {
     const p = await doc.getPage(n), one = p.getViewport({ scale: 1 });
@@ -38,7 +61,10 @@
     if (t.doc !== doc) return;
     const list = [];
     for (let n = 1; n <= doc.numPages; n++) if (await scanned(doc, n)) list.push(n);
-    if (!list.length) { if (force) say('This PDF already has text. OCR is not needed.'); return; }
+    if (!list.length) {
+      if (!force) return;
+      for (let n = 1; n <= doc.numPages; n++) list.push(n);   // asked for, so every page
+    }
     const bytes = await doc.getData();
     const h = SparkMD5.ArrayBuffer.hash(bytes.slice().buffer), key = 'ocr_' + h;
     const kept = await store(key) || { h, pages: {} };
@@ -47,13 +73,17 @@
       if (shared) for (const n in shared.pages)
         if (!kept.pages[n] || shared.pages[n].by === 'drive') kept.pages[n] = shared.pages[n];
     } catch (e) {}
+    hashes[t.id] = h; keepLocal('ocrIds', hashes);
     t.ocr = kept; repaintFlow(t);
+    const complete = () => list.every(n => kept.pages[n]);
+    // Results saved before the tick existed are reported once.
+    if (complete() && !done.has(h)) kept.dirty = true;
     const todo = list.filter(n => force || !kept.pages[n] || (navigator.onLine && kept.pages[n].by === 'browser'));
     todo.sort((a, b) => (a < t.page) - (b < t.page) || a - b);   // start with the page being read
     const line = el('div', $('jobs'));
     const upload = async () => {
       if (!kept.dirty || !navigator.onLine) return;
-      try { await account('saveOcr', { h, pages: kept.pages }); kept.dirty = false; await store(key, kept); } catch (e) {}
+      try { await account('saveOcr', { h, pages: kept.pages, complete: complete() }); kept.dirty = false; await store(key, kept); } catch (e) {}
     };
     try {
       let done = 0;
@@ -66,6 +96,7 @@
         if (done % 5 === 0) await upload();
       }
       await upload();
+      if (complete()) markDone(h);
       if (t.doc !== doc) return;
       if (todo.length) { repaintFlow(t); say(kept.dirty ? 'OCR kept on this device, not yet in Drive.' : 'OCR saved in Drive.'); }
       // Make the text searchable.
@@ -110,7 +141,7 @@
   const menuOf = rowMenu;
   rowMenu = (row, name, items) => {
     const b = row.querySelector(':scope > .item[data-id]');
-    menuOf(row, name, !b ? items : () => kinds.get(b.dataset.id) > 1 ? items() : [...items(), ['Run OCR', () => {
+    menuOf(row, name, !b ? items : () => kinds.get(b.dataset.id) > 1 ? items() : [...items(), [hasOcr(b.dataset.id) ? 'Run OCR ✓' : 'Run OCR', () => {
       const id = b.dataset.id;
       forced.add(id); openDoc({ id, name, pdf: true });
       const t = tabs.find(t => t.id === id);
