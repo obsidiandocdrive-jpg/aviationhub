@@ -93,5 +93,44 @@ menuItem(allItem, 'removeAll', 'Remove all', 'm_bin', removeAll);
 el('style', document.head, '', '#menu #removeAll,#menu #removeAll .ic{color:#c62828}');
 // Page box, search and arrows stay on the left. Pinned buttons wrap instead of scrolling sideways.
 el('style', document.head, '', '#tools #pageBox{margin-left:0}#tools #pinBar.inline{flex-wrap:wrap;justify-content:flex-end;overflow:visible}#tools,#tools #pdfTools{min-width:0}');
+// Bookmarks as one card per document; zoom controls stay visible on phones.
+el('style', document.head, '', `
+#marks>button{width:100%;min-height:40px;margin:0 0 10px;border:1px solid var(--line);border-radius:10px;box-shadow:none;font-weight:600;color:#0b57d0}
+#marks>button::before{content:'+  '}
+#marks .group{margin:0 0 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+#marks .gname{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;row-gap:2px;padding:10px 12px;border-bottom:1px solid var(--line);color:var(--ink);font-size:13px}
+#marks .gname>span:last-child{grid-column:2;grid-row:1}#marks .gname small{grid-column:2;grid-row:2;font-size:11px;color:var(--mute)}
+#marks .gname .ob{grid-column:1;grid-row:1;margin-top:2px}#marks .gname.cur{box-shadow:inset 3px 0 #0b57d0}
+#marks .row.bmk{margin:0;border-radius:0}#marks .acts+.row.bmk{border-top:1px solid var(--line)}
+#marks .row.bmk>.item{align-items:center;gap:8px;min-height:44px;padding:8px 4px 8px 12px;border-radius:0}
+#marks .bmk .label{white-space:normal;overflow-wrap:anywhere}
+#marks .bmk .pno{min-width:48px;padding:1px 6px;border-radius:6px;background:var(--bg);text-align:center;font-variant-numeric:tabular-nums}
+#menu #offline{display:none}
+@media(max-width:760px){#side{scrollbar-width:none}#side button{font-size:10px}}
+@media(max-width:600px){#menu{padding-bottom:0}
+#menu #nav{position:sticky;bottom:0;z-index:2;flex:none;background:var(--panel);padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+#menu #float{padding-right:48px}#menu .sec.doc button{padding:9px 8px}}`);
+// Ctrl +, -, 0 and Ctrl + wheel zoom the PDF only, while one is open.
+const zoomPdf = dir => dir ? zoomBy(dir > 0 ? 1.25 : .8) : setView(isFlow(cur.mode) ? cur.mode : 'width');
+const HUB_URL = 'https://aviationhub-one.vercel.app';
+addEventListener('keydown', e => {
+  const dir = { '+': 1, '=': 1, '-': -1, '_': -1, '0': 0 }[e.key];
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || dir === undefined || !pages.length) return;
+  e.preventDefault(); zoomPdf(dir);
+}, true);
+let wheeled = 0;   // over the pages themselves the reader already handles the wheel
+document.addEventListener('wheel', e => {
+  if (!e.ctrlKey || !pages.length || $('view').contains(e.target)) return;
+  e.preventDefault();
+  if (Date.now() - wheeled > 150) { wheeled = Date.now(); zoomPdf(e.deltaY < 0 ? 1 : -1); }
+}, { passive: false });
+addEventListener('message', e => {
+  if (e.origin === HUB_URL && e.source === window.top && e.data && typeof e.data.hubZoom === 'number' && pages.length) zoomPdf(e.data.hubZoom);
+});
+if (window.top !== window) {
+  let told = null;
+  const tell = () => { const open = pages.length > 0; if (open !== told) window.top.postMessage({ zoomState: told = open }, HUB_URL); };
+  new MutationObserver(tell).observe($('view'), { childList: true }); tell();
+}
 el('style', document.head, '', 'aside{position:relative}@media(max-width:760px){aside{position:absolute}}#allBtn{position:absolute;top:8px;right:10px;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:none;display:flex;align-items:center;justify-content:center}#allBtn:hover{background:#8ab4f833}aside:has(#tree[hidden]) #allBtn{display:none}');
 })();
