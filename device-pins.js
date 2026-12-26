@@ -26,6 +26,7 @@ document.head.appendChild(document.createElement('style')).textContent = `
 #menu.pinning .grid button[data-pinned]::after{content:'★';position:absolute;top:0;right:2px;font-size:12px}
 @media(max-width:600px){#menu{position:fixed;left:0;right:0;top:auto;bottom:0;width:100%;max-width:none;max-height:85vh;overflow:auto;border-radius:16px 16px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 #menu .sec.doc button{padding:11px 8px}}
+#tools #more{font-size:26px;font-weight:700;line-height:1;min-width:38px;height:38px;padding:0;color:var(--ink)}
 #pinBar{display:flex;align-items:center;gap:2px}
 #pinBar.row{flex-wrap:wrap;padding:2px 6px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 #pinBar.inline{margin-left:auto;min-width:0;overflow-x:auto}#pinBar.inline:not([hidden])~#star{margin-left:0}
@@ -49,6 +50,11 @@ let pins = load('readerPins', []), pinning = false;
 if (!load('readerPinDefaults', false)) {
   pins = [...new Set(['flow_smart', 'fit_page', 'theme:light', 'theme:dark', ...pins])];
   keepLocal('readerPins', pins); keepLocal('readerPinDefaults', true);
+}
+// Single page is pinned once too, including for readers who already have pins.
+if (!load('readerPinSingle', false)) {
+  pins = [...new Set([...pins, 'fit_single'])];
+  keepLocal('readerPins', pins); keepLocal('readerPinSingle', true);
 }
 const bar = document.createElement('div'); bar.id = 'pinBar';
 function sync() {
