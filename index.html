@@ -11,7 +11,7 @@
 html,body{margin:0;height:100%;font-family:system-ui,sans-serif}
 body{box-sizing:border-box;height:100dvh;background:#0b1f5c;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
 main{position:relative;height:100%;background:#fff}
-iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;-webkit-user-select:none;user-select:none}
 main p{margin:0;padding:24px}
 [hidden]{display:none!important}
 #menu{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));width:34px;height:34px;padding:0;display:grid;place-items:center;border:1px solid #d9dee7;border-radius:8px;background:#ffffffeb;box-shadow:0 1px 3px #0f172a1f;opacity:.6;z-index:3;cursor:pointer}
@@ -34,6 +34,10 @@ button:focus-visible,a:focus-visible{outline:2px solid #2f6fd6;outline-offset:-2
 svg{width:20px;height:20px;flex:none;fill:none;stroke:#7b8496;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 nav button[aria-current="true"] svg{stroke:#1f3864}
 footer{margin-top:auto;padding:8px 0;border-top:1px solid #e3e6eb;display:flex;flex-direction:column}
+#folder{display:flex;align-items:center;margin:2px 0 0 30px}
+#folder button{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border:0;border-radius:6px;background:none;color:inherit;font:500 13.5px system-ui,sans-serif;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+#folder button:hover{background:#f0f3f8}
+#pick{flex:1;min-width:0}
 #bar{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;max-width:calc(100vw - 110px)}
 #bar button{padding:10px 16px;border:0;border-radius:20px;background:#1f3864;color:#fff;font:500 14px system-ui,sans-serif;box-shadow:0 4px 14px #0f172a40;cursor:pointer}
 </style>
@@ -46,9 +50,11 @@ footer{margin-top:auto;padding:8px 0;border-top:1px solid #e3e6eb;display:flex;f
 <aside id="side" hidden>
 <header><img src="hub-192.png" alt=""><h2>Aviation Hub</h2><button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
 <h3>Apps</h3><nav id="nav"></nav>
+<div id="folder">
+<button id="pick" title="Change device folder" hidden><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg><span id="pickText">Choose device folder</span></button>
+<button id="forget" title="Stop using this folder" aria-label="Stop using this folder" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+</div>
 <footer>
-<button id="pick" hidden><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg><span id="pickText">Choose device folder</span></button>
-<button id="forget" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>Stop using this folder</button>
 <a id="ext" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>Open in browser</a></footer>
 </aside>
 <script>
@@ -120,7 +126,7 @@ async function kv(mode, act) {
 }
 function label() {
   $('pick').hidden = !CAN; $('forget').hidden = !folder;
-  $('pickText').textContent = folder ? 'Device folder: ' + folder.name : 'Choose device folder';
+  $('pickText').textContent = folder ? folder.name : 'Choose device folder';
 }
 function prompt_(text) { $('allow').textContent = text || ''; $('allow').hidden = !text; }
 // Reads only the top folder and the folders opened in the library.
