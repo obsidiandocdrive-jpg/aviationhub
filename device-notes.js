@@ -270,3 +270,23 @@ body.night main::after{content:'';position:absolute;inset:0;z-index:1;pointer-ev
   }
   apply();
 })();
+// ---- The theme also colours the bars, sidebar and menus. ----
+(() => {
+  // panel, text, muted text, lines, fields and hover, selected
+  const T = { sepia: ['#f6ecd6', '#4a3b28', '#7a6a52', '#e0d2b4', '#ece0c4', '#e3cfa4'], green: ['#d7ebd3', '#1f3524', '#4f6a53', '#bcd6b8', '#c6e0c2', '#aed0a9'],
+    dark: ['#1f1f1f', '#e3e3e3', '#a8a8a8', '#3a3a3a', '#2d2d2d', '#27496d'], black: ['#000', '#e8e8e8', '#9a9a9a', '#2e2e2e', '#1c1c1c', '#1d3a57'] };
+  document.head.appendChild(document.createElement('style')).textContent = Object.entries(T).map(([k, [panel, ink, mute, line, soft, sel]]) => {
+    const b = 'body[data-theme=' + k + ']';
+    return `${b}{--panel:${panel};--bg:${soft};--ink:${ink};--mute:${mute};--line:${line};background:${panel};color:${ink}}
+${b} :is(header,#side,aside,#switch,#tools,#tabs,#menu,#rowMenu,#choose,#anPop){background:${panel};color:${ink};border-color:${line}}
+${b} :is(.search,.search:focus-within,#find,#find:focus){background:${soft};color:${ink}}
+${b} :is(#burger){color:${ink}}
+${b} :is(#burger:hover,aside .item:hover,aside .panel>.row:hover,#side button:hover .ic,#menu .grid button:hover,#rowMenu button:hover,#choose button:hover){background:${soft}}
+${b} :is(aside .item.cur,#tabs .row.on,#modes .on,#menu .grid button.on,#menu .grid button.on .ic,#choose .on,.antabs .on){background:${sel};color:${ink}}
+:where(${b}) .ic{color:${mute}}`;
+  }).join('\n') + `
+body:is([data-theme=dark],[data-theme=black]){color-scheme:dark}
+body:is([data-theme=dark],[data-theme=black]) #side .on{color:#8ab4f8}
+body:is([data-theme=dark],[data-theme=black]) #float{background:#3a3a3aee;border:1px solid #fff8}
+body:is([data-theme=dark],[data-theme=black]) #view :is(.an,.hl){opacity:.4}`;
+})();
