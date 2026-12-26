@@ -231,3 +231,42 @@ soon(); repaintSoon();
     timer = setTimeout(() => bar.classList.remove('lit'), 2500);
   });
 })();
+// ---- Reading themes, in the reader's ⋮ menu. ----
+(() => {
+  const menu = document.getElementById('menu'), last = [...menu.querySelectorAll('h3')].pop();
+  const THEMES = [['light', 'Light', '#fff', '#1b2b36'], ['sepia', 'Sepia', '#f6ecd6', '#4a3b28'], ['green', 'Green', '#d7ebd3', '#1f3524'],
+    ['dark', 'Dark', '#1f1f1f', '#dedede'], ['black', 'Black', '#000', '#fff']];
+  const style = document.head.appendChild(document.createElement('style'));
+  style.textContent = THEMES.slice(1).map(([k, , bg, ink]) => `body[data-theme=${k}] #view{background:${bg};color:${ink}}
+body[data-theme=${k}] #view .pg{background:${bg}}`).join('') + `
+body[data-theme=sepia] #view :is(canvas,.fig img),body[data-theme=green] #view :is(canvas,.fig img){mix-blend-mode:multiply}
+body[data-theme=dark] #view :is(canvas,.fig img){filter:invert(.88) hue-rotate(180deg)}
+body[data-theme=black] #view :is(canvas,.fig img){filter:invert(1) hue-rotate(180deg)}
+body:is([data-theme=dark],[data-theme=black]) #view :is(.an,.hl){mix-blend-mode:normal;opacity:.35}
+body:is([data-theme=dark],[data-theme=black]) #view>:not(.pg){color:inherit}
+body.night main::after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:#ffb259;mix-blend-mode:multiply;opacity:.35}
+#themes{grid-template-columns:repeat(3,1fr)}
+#themes .sw{width:34px;height:34px;border-radius:50%;border:1px solid #9aa7b1;display:flex;align-items:center;justify-content:center;font-weight:600}`;
+  const title = document.createElement('h3'); title.textContent = 'Theme';
+  const grid = document.createElement('div'); grid.className = 'grid'; grid.id = 'themes';
+  last.before(title, grid);
+  let theme = 'light', night = false;
+  try { theme = localStorage.getItem('theme:v1') || 'light'; night = localStorage.getItem('night:v1') === '1'; } catch (e) {}
+  const button = (key, name, bg, ink, mark) => {
+    const b = document.createElement('button'), sw = document.createElement('span'), label = document.createElement('span');
+    b.dataset.theme = key; sw.className = 'sw'; sw.textContent = mark; sw.style.background = bg; sw.style.color = ink;
+    label.textContent = name; b.append(sw, label); grid.append(b); return b;
+  };
+  THEMES.forEach(([k, name, bg, ink]) => button(k, name, bg, ink, 'Aa').onclick = () => { theme = k; apply(); });
+  const moon = button('night', 'Night light', '#ffd9a8', '#5a3500', '☾');
+  moon.onclick = () => { night = !night; apply(); };
+  function apply() {
+    document.body.dataset.theme = theme; document.body.classList.toggle('night', night);
+    grid.querySelectorAll('button').forEach(b => {
+      const on = b === moon ? night : b.dataset.theme === theme;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    });
+    try { localStorage.setItem('theme:v1', theme); localStorage.setItem('night:v1', night ? '1' : ''); } catch (e) {}
+  }
+  apply();
+})();
