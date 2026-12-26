@@ -157,6 +157,9 @@
     add();
   };
 
+  // In menus, centre the circle on the text, not on the glyph inside it.
+  el('style', document.head, '', '#rowMenu .ob,#offline .ob{vertical-align:middle;position:relative;top:-1px}');
+
   // A trailing ✓ in a menu is drawn as the same round tick as in the tree.
   const popupOf = openPopup;
   openPopup = (...a) => {
