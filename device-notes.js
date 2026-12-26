@@ -163,6 +163,190 @@ view.addEventListener('click', e => {
 });
 document.addEventListener('pointerdown', e => { if (pop && !pop.contains(e.target)) close(); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+// ---- Folders, move, delete and multi-select, shared by bookmarks, highlights and comments. ----
+document.head.appendChild(document.createElement('style')).textContent = `
+#rowMenu{min-width:232px;max-height:calc(100vh - 16px);overflow-y:auto;padding:6px;gap:2px;border-radius:14px;box-shadow:0 2px 6px #0f172a14,0 14px 36px #0f172a2e}
+#rowMenu button{display:flex;flex:none;align-items:center;gap:12px;min-height:40px;padding:8px 12px;border-radius:9px;font-weight:500}
+#rowMenu .ic{width:18px;height:18px;color:#0b57d0}#rowMenu button.danger,#rowMenu button.danger .ic{color:#c62828}
+body:is([data-theme=dark],[data-theme=black]) #rowMenu .ic{color:#8ab4f8}
+.tbar{display:flex;align-items:center;justify-content:flex-end;gap:2px;margin:0 0 6px;min-height:36px}
+.tbar b{margin-right:auto;padding-left:6px;font-size:13px}
+.tbar button{display:flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:none;color:#0b57d0}
+.tbar button .ic{width:20px;height:20px;color:inherit}.tbar button:hover{background:#8ab4f833}
+.tbar button:disabled{opacity:.35;cursor:default;background:none}.tbar button.danger{color:#c62828}
+body:is([data-theme=dark],[data-theme=black]) .tbar button:not(.danger){color:#8ab4f8}
+#marks .row>button.dots,#notes .row>button.dots{display:inline-flex;flex:none;opacity:1}
+aside .row.nrow{align-items:center;border-radius:8px}
+aside .row.nrow>button.anitem{display:block;flex:1;min-width:0;height:auto;margin:3px 0;padding:8px 10px;border-radius:8px;text-align:left;color:#1b2b36}
+aside .row.nrow>button.anitem.c0{background:#fff7c2}aside .row.nrow>button.anitem.c1{background:#ffe45c}aside .row.nrow>button.anitem.c2{background:#b9ddff}aside .row.nrow>button.anitem.c3{background:#ffc2c2}
+#notes .group{margin:0 0 10px}
+#pickBox{width:min(380px,calc(100vw - 24px));max-height:min(560px,calc(100vh - 24px));padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 24px 60px #0f172a47}
+#pickBox::backdrop{background:#0f172a59}#pickBox h2{margin:0 0 10px;font-size:16px;overflow-wrap:anywhere}
+#pickBox .to{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;border:0;background:none;text-align:left;color:inherit;border-radius:9px}
+#pickBox .to:hover,#pickBox .to[aria-current=true]{background:#8ab4f833}#pickBox .to .ic{width:18px;height:18px;flex:none}
+#pickBox form{display:flex;gap:6px;margin-top:10px}#pickBox input{flex:1;min-width:0;min-height:38px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 10px}`;
+Object.assign(ICONS, {
+  f_move: 'M3 6h6l2 2h10v11H3zM10 14h7M14 11l3 3-3 3', f_pick: 'M4 4h16v16H4zM8 12l3 3 5-6', f_bin: 'M4 7h16M10 3h4M6 7l1 14h10l1-14M10 11v6M14 11v6',
+  f_new: 'M3 6h6l2 2h10v11H3zM12 11v5M9.500 13.500h5', f_all: 'M8 8h12v12H8zM4 16V4h12M11 14l2 2 4-4', f_none: 'M4 4h16v16H4zM8 12h8', f_done: 'M6 6l12 12M18 6L6 18', f_edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', f_note: 'M4 5h16v11H9l-5 4zM9 10.500h6'
+});
+const MENU = { 'Move to folder': 'f_move', 'Select': 'f_pick', 'Select all inside': 'f_pick', 'New subfolder': 'f_new', 'Rename folder': 'f_edit',
+  'Delete': 'f_bin', 'Delete folder': 'f_bin', 'Delete highlight': 'f_bin', 'Delete comment': 'f_note' };
+const popupPlain = openPopup;
+openPopup = (x, y, items) => {
+  popupPlain(x, y, items);
+  popup.querySelectorAll('button').forEach(b => {
+    const text = b.textContent.trim(), pic = MENU[text]; if (!pic) return;
+    icon(b, pic); if (text.startsWith('Delete')) b.classList.add('danger');
+  });
+  popup.style.left = Math.max(8, Math.min(x, innerWidth - popup.offsetWidth - 8)) + 'px';
+  popup.style.top = Math.max(8, y + popup.offsetHeight + 16 > innerHeight ? y - popup.offsetHeight - 12 : y + 12) + 'px';
+};
+const upOf = p => p.split('/').slice(0, -1).join('/'), lastOf = p => p.split('/').pop();
+const joinPath = (up, name) => up ? up + '/' + name : name;
+const within = (p, top) => p === top || String(p).startsWith(top + '/');
+const cleanName = s => s.trim().replace(/\//g, '-').slice(0, 60);
+const byName = (a, b) => a.localeCompare(b, undefined, { numeric: true });
+function dialog(title) {
+  const d = el('dialog', document.body); d.id = 'pickBox'; d.setAttribute('aria-label', title);
+  d.onclose = () => d.remove(); d.onclick = e => { if (e.target === d) d.close(); };
+  d.addEventListener('keydown', e => e.stopPropagation());
+  el('h2', d, '', title); return d;
+}
+function nameForm(d, value, label, done) {
+  const form = el('form', d), input = el('input', form); input.value = value; input.placeholder = 'Folder name'; input.setAttribute('aria-label', 'Folder name');
+  el('button', form, '', label).type = 'submit';
+  form.onsubmit = e => { e.preventDefault(); const name = cleanName(input.value); if (name) { d.close(); done(name); } };
+  return input;
+}
+function askName(title, value, label, done) {
+  const d = dialog(title), input = nameForm(d, value, label, done); d.showModal(); input.select(); input.focus();
+}
+// Choose a folder, or make a new one and move there at once.
+function pickFolder(title, paths, current, done, make) {
+  const d = dialog(title);
+  ['', ...paths].forEach(p => {
+    const b = el('button', d, 'to'); b.type = 'button';
+    icon(b, 'folder'); el('span', b, '', p ? lastOf(p) : 'Top level'); b.title = p || 'Top level';
+    b.style.paddingLeft = 8 + (p ? p.split('/').length - 1 : 0) * 18 + 'px';
+    if (p === current) b.setAttribute('aria-current', 'true');
+    b.onclick = () => { d.close(); done(p); };
+  });
+  nameForm(d, '', 'New and move', name => { make(name); done(name); });
+  d.showModal();
+}
+function folderRow(box, path, shut, toggle, items) {
+  const row = el('div', box, 'row'), name = button(row, lastOf(path), '', toggle);
+  name.classList.add('dir'); name.classList.toggle('open', !shut); name.setAttribute('aria-expanded', !shut); icon(name, 'folder'); icon(name, 'chev');
+  rowMenu(row, lastOf(path), items);
+  const kids = el('div', box, 'kids'); kids.hidden = shut; return kids;
+}
+function tick(row, set, key, redraw) {
+  const c = el('input', row); c.type = 'checkbox'; c.checked = set.has(key); c.setAttribute('aria-label', 'Select');
+  c.onchange = () => { c.checked ? set.add(key) : set.delete(key); redraw(); };
+}
+function toolbar(root, set, keys, start, stop, redraw, newOne, move, remove) {
+  const bar = el('div', root, 'tbar');
+  const add = (label, pic, fn, off) => {   // icon only; the name shows on hover and is read aloud
+    const b = el('button', bar, pic === 'f_bin' ? 'danger' : ''); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label);
+    icon(b, pic); b.disabled = !!off; b.onclick = fn;
+  };
+  if (!set) { add('New folder', 'f_new', newOne); add('Select', 'f_pick', start, !keys.length); return; }
+  el('b', bar, '', set.size + ' selected');
+  const all = set.size === keys.length;
+  add(all ? 'Clear selection' : 'Select all', all ? 'f_none' : 'f_all', () => { if (all) set.clear(); else keys.forEach(k => set.add(k)); redraw(); });
+  add('Move to folder', 'f_move', move, !set.size); add('Delete', 'f_bin', remove, !set.size); add('Done', 'f_done', stop);
+}
+// ---- Bookmarks. ----
+let pickedMarks = null;
+const redrawMarks = () => showMarks(bm);
+function addMarkFolder(up, name) {
+  const path = joinPath(up, name);
+  if (!bmFolders.includes(path)) { bmFolders.push(path); saveFolders(); }
+  openFolders.add(up); return path;
+}
+function moveMarks(list, path) {
+  if (!list.length) return;
+  list.forEach(x => x.folder = path); openFolders.add(path); pickedMarks = null; redrawMarks();
+  queue('moveBookmarks', list.map(x => ({ key: x.key, folder: path })));
+}
+function dropMarks(list) {
+  const gone = new Set(list.map(x => x.key)); pickedMarks = null;
+  showMarks(bm.filter(x => !gone.has(x.key))); list.forEach(x => queue('deleteBookmark', x.key));
+}
+const chooseForMarks = (list, current) => pickFolder(list.length === 1 ? 'Move bookmark' : 'Move ' + list.length + ' bookmarks',
+  bmFolders, current, path => moveMarks(list, path), name => addMarkFolder('', name));
+function renameMarkFolder(path) {
+  askName('Rename folder', lastOf(path), 'Rename', name => {
+    const to = joinPath(upOf(path), name); if (to === path) return;
+    if (bmFolders.includes(to)) return say('A folder with that name already exists.');
+    const shift = p => within(p, path) ? to + p.slice(path.length) : p;
+    const moved = bm.filter(x => x.folder && within(x.folder, path));
+    moved.forEach(x => x.folder = shift(x.folder));
+    [...openFolders].forEach(p => { if (within(p, path)) openFolders.add(shift(p)); });
+    bmFolders = bmFolders.map(shift); saveFolders(); redrawMarks();
+    if (moved.length) queue('moveBookmarks', moved.map(x => ({ key: x.key, folder: x.folder })));
+  });
+}
+markLevel = (box, path) => {
+  const filtering = filterWords().length > 0, hit = x => passes(markText(x));
+  bmFolders.filter(p => upOf(p) === path && (!filtering || bm.some(x => within(x.folder, p) && hit(x)))).forEach(p => {
+    const shut = !filtering && !openFolders.has(p);
+    const kids = folderRow(box, p, shut, () => { shut ? openFolders.add(p) : openFolders.delete(p); redrawMarks(); }, () => [
+      ['New subfolder', () => askName('New subfolder of ' + lastOf(p), '', 'Create', name => { openFolders.add(p); addMarkFolder(p, name); redrawMarks(); })],
+      ['Rename folder', () => renameMarkFolder(p)],
+      ['Select all inside', () => { pickedMarks = new Set(bm.filter(x => x.folder && within(x.folder, p)).map(x => x.key)); openFolders.add(p); redrawMarks(); }],
+      ['Delete folder', () => { if (confirm('Delete the folder "' + lastOf(p) + '"? What is inside moves up one level.')) deleteFolder(p); }]
+    ]);
+    if (!shut) markLevel(kids, p);
+  });
+  // Bookmarks in this folder, under one heading for each PDF, in page order.
+  const groups = new Map();
+  bm.filter(x => (bmFolders.includes(x.folder) ? x.folder : '') === path && hit(x)).forEach(x => {
+    const f = findPdf(x), id = f ? f.id : x.id;
+    if (!groups.has(id)) groups.set(id, { f, name: f ? f.name : x.name, list: [] });
+    groups.get(id).list.push(x);
+  });
+  [...groups].sort(([a, x], [b, y]) => order(infoOf(a, x.name), infoOf(b, y.name))).forEach(([id, { f, name, list }]) => {
+    const group = el('div', box, 'group'), head = el('div', group, 'gname');
+    head.dataset.doc = id; head.title = name;
+    el('span', head, '', name); el('small', head, '', f || !shown ? dated(infoOf(id, name).modified) : 'Not on this device');
+    head.prepend(head.lastChild); badge(head, 'file', id);
+    list.sort((a, b) => a.page - b.page || (a.y || 0) - (b.y || 0)).forEach(x => bookmarkRow(group, x, f));
+  });
+};
+bookmarkRow = (parent, x, f) => {
+  const row = el('div', parent, 'row bmk');
+  const open = button(row, '', '', () => {
+    if (pickedMarks) { pickedMarks.has(x.key) ? pickedMarks.delete(x.key) : pickedMarks.add(x.key); return redrawMarks(); }
+    // Before the file list has loaded, try the bookmark's own file.
+    const to = f || (!shown && x);
+    if (to) return openDoc({ id: to.id, name: to.name, pdf: true }, x);
+    showMessage(); say('This PDF is not on this device.');
+  });
+  el('span', open, 'label', x.label); el('span', open, 'pno', 'p. ' + x.page);
+  open.title = x.label + ', page ' + x.page;
+  if (pickedMarks) return tick(row, pickedMarks, x.key, redrawMarks);
+  rowMenu(row, x.label, () => [
+    ['Move to folder', () => chooseForMarks([x], x.folder || '')],
+    ['Select', () => { pickedMarks = new Set([x.key]); redrawMarks(); }],
+    ['Delete', () => dropMarks([x])]
+  ]);
+};
+showMarks = m => {
+  bm = m; const root = $('marks'); root.textContent = '';
+  const chosen = () => bm.filter(x => pickedMarks.has(x.key));
+  if (pickedMarks) { const have = new Set(m.map(x => x.key)); pickedMarks.forEach(k => { if (!have.has(k)) pickedMarks.delete(k); }); }
+  toolbar(root, pickedMarks, m.map(x => x.key),
+    () => { pickedMarks = new Set(); redrawMarks(); }, () => { pickedMarks = null; redrawMarks(); }, redrawMarks,
+    () => askName('New folder', '', 'Create', name => { addMarkFolder('', name); redrawMarks(); }),
+    () => chooseForMarks(chosen(), ''),
+    () => { const list = chosen(); if (confirm('Delete ' + list.length + ' bookmark(s)?')) dropMarks(list); });
+  if (!m.length) el('div', root, 'note', 'Open a PDF and select ☆ to bookmark a page.');
+  markLevel(root, '');
+  if (m.length && filterWords().length && !m.some(x => passes(markText(x)))) noMatch(root, 'bookmarks');
+  badges(); cacheState();
+};
+if (bm.length || bmFolders.length || $('marks').childElementCount) showMarks(bm);
 // ---- The Highlights and Comments list. ----
 const box = document.createElement('div'); box.id = 'notes'; box.className = 'panel'; box.hidden = true; $('grip').before(box);
 const nav = document.createElement('button'); nav.dataset.p = 'notes'; nav.textContent = 'Notes'; nav.title = 'Highlights and comments';
@@ -174,26 +358,106 @@ nav.onclick = () => {
   if (!shut && nav.classList.contains('on')) return sidebar(false);
   openPanel(); if (shut) sidebar(true); sync();
 };
+// Highlight folders are their own list. It is kept and synced like the notes of one more file.
+const FOLDERS = '_folders';
+const folderDoc = () => Object.values(db).find(r => r.id === FOLDERS) || (db[FOLDERS] = { id: FOLDERS, n: FOLDERS, s: 0, h: '', items: [] });
+const noteFolders = () => [...new Set(Object.values(db).filter(r => r.id === FOLDERS).flatMap(r => r.items).filter(x => !x.del).map(x => x.id))].sort(byName);
+let openNotes; try { openNotes = new Set(JSON.parse(localStorage.getItem('noteFolders:v1')) || []); } catch (e) { openNotes = new Set(); }
+const keepOpen = () => { try { localStorage.setItem('noteFolders:v1', JSON.stringify([...openNotes])); } catch (e) {} };
+let pickedNotes = null;
+function setFolder(path, live) {
+  const d = folderDoc(), old = d.items.find(x => x.id === path), entry = { id: path, del: !live, t: Date.now() };
+  old ? Object.assign(old, entry) : d.items.push(entry); d.dirty = true;
+}
+function done() { save(); refresh(); soon(); }
+function addNoteFolder(up, name) {
+  const path = joinPath(up, name);
+  if (!noteFolders().includes(path)) setFolder(path, true);
+  openNotes.add(up); keepOpen(); done(); return path;
+}
+// Changes several highlights, then saves and redraws once.
+function changeAll(items, edit) {
+  const all = new Set(items);
+  Object.values(db).forEach(r => { if (r.items.some(x => all.has(x))) r.dirty = true; });
+  items.forEach(x => Object.assign(x, edit, { t: Date.now() })); done();
+}
+const live = () => Object.values(db).filter(r => r.id !== FOLDERS).flatMap(r => r.items.filter(x => !x.del && (tab === 'hl' || x.note)));
+const chooseForNotes = (items, current) => pickFolder(items.length === 1 ? 'Move highlight' : 'Move ' + items.length + ' highlights', noteFolders(), current,
+  path => { openNotes.add(path); keepOpen(); pickedNotes = null; changeAll(items, { folder: path }); }, name => addNoteFolder('', name));
+function dropNotes(items, ask) {
+  const withNote = items.some(x => x.note);
+  if ((ask || withNote) && !confirm('Delete ' + items.length + ' highlight(s)?' + (withNote ? ' Their comments are removed too.' : ''))) return;
+  pickedNotes = null; changeAll(items, { del: true });
+}
+// Renames a folder, or with no new path removes it and lifts what was inside up one level.
+function shiftNoteFolder(path, to) {
+  const up = upOf(path);
+  const shift = p => to ? to + p.slice(path.length) : p === path ? up : joinPath(up, p.slice(path.length + 1));
+  noteFolders().filter(p => within(p, path)).forEach(p => {
+    setFolder(p, false); const next = shift(p); if (next && next !== up) setFolder(next, true);
+    if (openNotes.has(p)) openNotes.add(next);
+  });
+  keepOpen();
+  const inside = Object.values(db).filter(r => r.id !== FOLDERS).flatMap(r => r.items).filter(x => x.folder && within(x.folder, path));
+  const all = new Set(inside);
+  Object.values(db).forEach(r => { if (r.items.some(x => all.has(x))) r.dirty = true; });
+  inside.forEach(x => Object.assign(x, { folder: shift(x.folder), t: Date.now() })); done();
+}
+function noteRow(parent, r, x) {
+  const row = el('div', parent, 'row nrow'), b = el('button', row, 'anitem c' + x.c);
+  el('small', b, '', 'Page ' + x.p + ', ' + NAMES[x.c]); b.append(x.text);
+  if (x.note) el('i', b, '', x.note);
+  b.onclick = () => {
+    if (pickedNotes) { pickedNotes.has(x) ? pickedNotes.delete(x) : pickedNotes.add(x); return list(); }
+    const f = findPdf({ id: r.id, name: r.n, file: { n: r.n, s: r.s, h: r.h } });
+    if (!f) return say('This PDF is not on this device.');
+    goal = x.id; openDoc({ id: f.id, name: f.name, pdf: true }, { page: x.p }); repaintSoon();
+  };
+  if (pickedNotes) return tick(row, pickedNotes, x, list);
+  rowMenu(row, x.text.slice(0, 40), () => [
+    ['Move to folder', () => chooseForNotes([x], x.folder || '')],
+    ['Select', () => { pickedNotes = new Set([x]); list(); }],
+    ...(tab === 'cm' ? [['Delete comment', () => { if (confirm('Delete this comment? The highlight stays.')) changeAll([x], { note: '' }); }]] : []),
+    ['Delete highlight', () => dropNotes([x])]
+  ]);
+}
+function noteLevel(parent, path, folders, shownItems) {
+  folders.filter(p => upOf(p) === path).forEach(p => {
+    const shut = !openNotes.has(p);
+    const kids = folderRow(parent, p, shut, () => { shut ? openNotes.add(p) : openNotes.delete(p); keepOpen(); list(); }, () => [
+      ['New subfolder', () => askName('New subfolder of ' + lastOf(p), '', 'Create', name => { openNotes.add(p); addNoteFolder(p, name); })],
+      ['Rename folder', () => askName('Rename folder', lastOf(p), 'Rename', name => {
+        const to = joinPath(upOf(p), name); if (to === p) return;
+        if (noteFolders().includes(to)) return say('A folder with that name already exists.');
+        shiftNoteFolder(p, to);
+      })],
+      ['Select all inside', () => { pickedNotes = new Set(live().filter(x => x.folder && within(x.folder, p))); openNotes.add(p); keepOpen(); list(); }],
+      ['Delete folder', () => { if (confirm('Delete the folder "' + lastOf(p) + '"? What is inside moves up one level.')) shiftNoteFolder(p, ''); }]
+    ]);
+    if (!shut) noteLevel(kids, p, folders, shownItems);
+  });
+  shownItems.forEach(([r, items]) => {
+    const here = items.filter(x => (folders.includes(x.folder) ? x.folder : '') === path); if (!here.length) return;
+    const group = el('div', parent, 'group'); el('div', group, 'anh', r.n);
+    here.forEach(x => noteRow(group, r, x));
+  });
+}
 function list() {
   box.textContent = '';
   const tabs = el('div', box, 'antabs');
-  [['hl', 'Highlights'], ['cm', 'Comments']].forEach(([k, label]) => el('button', tabs, tab === k ? 'on' : '', label).onclick = () => { tab = k; list(); });
+  [['hl', 'Highlights'], ['cm', 'Comments']].forEach(([k, label]) => el('button', tabs, tab === k ? 'on' : '', label).onclick = () => { tab = k; pickedNotes = null; list(); });
   if (problem) el('div', box, 'note', problem);
-  let any = false;
-  Object.values(db).sort((a, b) => a.n.localeCompare(b.n)).forEach(r => {
-    const items = r.items.filter(x => !x.del && (tab === 'hl' || x.note)).sort((a, b) => a.p - b.p); if (!items.length) return;
-    any = true; el('div', box, 'anh', r.n);
-    items.forEach(x => {
-      const b = el('button', box, 'anitem c' + x.c); el('small', b, '', 'Page ' + x.p + ', ' + NAMES[x.c]); b.append(x.text);
-      if (x.note) el('i', b, '', x.note);
-      b.onclick = () => {
-        const f = findPdf({ id: r.id, name: r.n, file: { n: r.n, s: r.s, h: r.h } });
-        if (!f) return say('This PDF is not on this device.');
-        goal = x.id; openDoc({ id: f.id, name: f.name, pdf: true }, { page: x.p }); repaintSoon();
-      };
-    });
-  });
-  if (!any) el('div', box, 'note', tab === 'hl' ? 'Select text in a PDF to highlight it.' : 'Tap a highlight and choose Comment.');
+  const shownItems = Object.values(db).filter(r => r.id !== FOLDERS).sort((a, b) => a.n.localeCompare(b.n))
+    .map(r => [r, r.items.filter(x => !x.del && (tab === 'hl' || x.note)).sort((a, b) => a.p - b.p)]).filter(([, items]) => items.length);
+  const all = shownItems.flatMap(([, items]) => items);
+  if (pickedNotes) pickedNotes.forEach(x => { if (!all.includes(x)) pickedNotes.delete(x); });
+  toolbar(box, pickedNotes, all,
+    () => { pickedNotes = new Set(); list(); }, () => { pickedNotes = null; list(); }, list,
+    () => askName('New folder', '', 'Create', name => addNoteFolder('', name)),
+    () => chooseForNotes([...pickedNotes], ''),
+    () => dropNotes([...pickedNotes], true));
+  noteLevel(box, '', noteFolders(), shownItems);
+  if (!all.length) el('div', box, 'note', tab === 'hl' ? 'Select text in a PDF to highlight it.' : 'Tap a highlight and choose Comment.');
 }
 function refresh() { paintNotes(); if (!box.hidden) list(); }
 // ---- One file per PDF in your Drive, in the folder "Library notes". ----
