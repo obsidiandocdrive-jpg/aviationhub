@@ -84,8 +84,56 @@ async function fileFor(id) {
   const h = await handleFor(id); if (!h) throw fail('Its folder was removed from the Explorer.', true);
   return h.getFile();
 }
+// ---- OCR all: scanned pages without text, read in this browser ----
+let engine = null;
+async function reader() {
+  if (!window.Tesseract) await new Promise((ok, no) => {
+    const s = el('script', document.head);
+    s.onload = ok; s.onerror = () => { s.remove(); no(fail('The OCR engine could not load. Connect to the internet and retry.')); };
+    s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+  });
+  return engine || (engine = await Tesseract.createWorker('eng+hin'));
+}
+async function ocrJob(j) {
+  const { id } = j.file;
+  let file;
+  try { file = await fileFor(id); }
+  catch (e) { const copy = await store('pdf_' + id); if (!copy) throw e; file = toBlob(copy.data); }
+  await workerReady;
+  const buf = await file.arrayBuffer(), h = SparkMD5.ArrayBuffer.hash(buf);
+  const doc = await pdfjsLib.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise;
+  try {
+    const kept = await store('ocr_' + h) || { h, pages: {} }, text = [], todo = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      text[n - 1] = (await (await doc.getPage(n)).getTextContent()).items.map(i => i.str).join(' ');
+      if (text[n - 1].replace(/\s/g, '').length < 40 && !kept.pages[n]) todo.push(n);
+    }
+    let done = 0;
+    for (const n of todo) {
+      if (paused || !jobs.includes(j)) throw Object.assign(new Error(''), { paused: true });
+      j.note = 'Reading scanned page ' + (done + 1) + ' of ' + todo.length; changed();
+      const page = await doc.getPage(n), one = page.getViewport({ scale: 1 });
+      const view = page.getViewport({ scale: Math.min(1800 / one.width, Math.sqrt(6e6 / (one.width * one.height))) });
+      const c = document.createElement('canvas'); c.width = view.width; c.height = view.height;
+      await page.render({ canvasContext: c.getContext('2d'), viewport: view }).promise;
+      kept.pages[n] = { text: (await (await reader()).recognize(c)).data.text.trim(), by: 'browser' };
+      c.width = c.height = 0; kept.dirty = true; done++;
+      await store('ocr_' + h, kept);   // each page is kept, so a retry carries on from here
+    }
+    const ids = load('ocrIds', {}); ids[id] = h; keepLocal('ocrIds', ids);
+    // Make the OCR text searchable.
+    if (Object.keys(kept.pages).length) {
+      const f = byId.get(id) || device.files.find(f => f.id === id) || {};
+      await store('txt_' + id, { stamp: f.modified || 0, pages: text.map((t, i) => kept.pages[i + 1] ? kept.pages[i + 1].text.replace(/\s+/g, ' ') : t) });
+      texts.delete(id);
+    }
+    j.note = done ? done + ' scanned page(s) read' : 'No scanned pages left to read';
+  } finally { doc.destroy(); }
+}
+window.queueOcr = list => { list.forEach(f => add('ocr', f, '')); say(''); openPage(true); };
 async function attempt(j) {
   const { id, name } = j.file;
+  if (j.type === 'ocr') return ocrJob(j);
   if (j.type === 'save') {
     await savedReady;
     const old = await store('pdf_' + id);
@@ -115,7 +163,7 @@ async function attempt(j) {
 async function pump_() {
   if (working || paused) return;
   clearTimeout(timer);
-  const now = Date.now(), j = jobs.find(j => active(j) && j.due <= now);
+  const now = Date.now(), due = jobs.filter(j => active(j) && j.due <= now), j = due.find(j => j.type !== 'ocr') || due[0];
   if (!j) {
     const next = jobs.filter(active).map(j => j.due);
     if (next.length) timer = setTimeout(pump_, Math.max(100, Math.min(...next) - now));
@@ -126,7 +174,8 @@ async function pump_() {
   catch (err) {
     const e = explain(err), wait = RETRY_AFTER[j.tries - 1];
     j.error = e.message;
-    if (e.final || !wait) j.status = 'failed'; else { j.status = 'retrying'; j.due = Date.now() + wait; }
+    if (e.paused) { j.status = 'queued'; j.tries--; }
+    else if (e.final || !wait) j.status = 'failed'; else { j.status = 'retrying'; j.due = Date.now() + wait; }
   }
   j.at = Date.now(); busy.delete(j.file.id); badges(); save(); changed();
   // Browsers drop downloads that start too close together.
@@ -244,21 +293,22 @@ function draw_() {
   [['all', 'All transfers', jobs.length], ['active', 'In progress', n], ['failed', 'Failed', bad], ['done', 'Completed', count('done')]].forEach(([k, label, v]) => {
     const b = button_(sum, label, () => { filter = k; draw_(); }); el('b', b, '', String(v)); b.setAttribute('aria-pressed', filter === k);
   });
-  el('h3', inner, '', 'Downloads and offline saves');
+  el('h3', inner, '', 'Downloads, offline saves and OCR');
   const t = table(['File', 'Type', 'Status', 'Updated', '']);
   const shown = jobs.filter(j => filter === 'all' || (filter === 'active' ? active(j) : j.status === filter));
   if (!shown.length) el('div', t, 'anone', 'Nothing here. Downloads and offline saves appear when you start them.');
   shown.forEach(j => {
     const r = el('div', t, 'arow'), name = el('div', r, 'name', j.file.name);
     if (j.group) el('small', name, '', 'From folder ' + j.group);
+    if (j.note) el('small', name, '', j.note);
     if (j.error) el('small', name, 'bad', j.error + (j.status === 'retrying' ? ' Retry ' + j.tries + ' of 3.' : ''));
-    el('span', r, '', { save: 'Offline save', folder: 'Folder copy', download: 'Download' }[j.type]);
+    el('span', r, '', { save: 'Offline save', folder: 'Folder copy', download: 'Download', ocr: 'OCR' }[j.type]);
     el('span', r, 'pill ' + j.status, j.status === 'done' && j.type === 'download' ? 'Sent to browser' : LABEL[j.status]);
     el('span', r, '', clock(j.at));
     const acts = el('div', r, 'aacts');
     if (j.status === 'failed') button_(acts, 'Retry', () => retry([j]));
     if (j.status === 'done' && j.type === 'download') button_(acts, 'Save again', () => retry([j]));
-    if (j.status !== 'running') button_(acts, active(j) ? 'Cancel' : 'Remove', () => { jobs = jobs.filter(x => x !== j); save(); draw_(); pump_(); });
+    if (j.status !== 'running' || j.type === 'ocr') button_(acts, active(j) ? 'Cancel' : 'Remove', () => { jobs = jobs.filter(x => x !== j); save(); draw_(); pump_(); });
   });
   el('h3', inner, '', 'Background processes');
   const p = table(['Process', 'Type', 'Status', 'Updated', '']);
