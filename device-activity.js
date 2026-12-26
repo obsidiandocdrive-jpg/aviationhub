@@ -58,7 +58,7 @@ function add(type, f, group) {
   if (jobs.some(j => j.type === type && j.file.id === f.id && active(j))) return;
   jobs = jobs.filter(j => !(j.type === type && j.file.id === f.id && j.status === 'failed'));
   jobs.push({ key: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), type, group: group || '',
-    file: { id: f.id, name: f.name, modified: f.modified || (byId.get(f.id) || {}).modified || '' }, status: 'queued', tries: 0, error: '', due: 0, at: Date.now() });
+    file: { id: f.id, name: f.name, modified: f.modified || (byId.get(f.id) || {}).modified || '', path: f.path }, status: 'queued', tries: 0, error: '', due: 0, at: Date.now() });
   save(); changed(); pump_();
 }
 const fail = (message, final) => Object.assign(new Error(message), { final });
@@ -94,7 +94,7 @@ async function attempt(j) {
   let file;
   try { file = await fileFor(id); await file.slice(0, 16).arrayBuffer(); }
   catch (e) {
-    const copy = j.type === 'download' && await store('pdf_' + id);
+    const copy = j.type !== 'save' && await store('pdf_' + id);
     if (!copy) throw e;
     file = toBlob(copy.data);
   }
@@ -105,6 +105,7 @@ async function attempt(j) {
     if (j.reload) reload(id);
     return;
   }
+  if (j.type === 'folder') return writeOut(file, j.file.path || [], name);
   // The file is handed over as it is, without loading all of it into memory.
   const url = URL.createObjectURL(new Blob([file], { type: 'application/pdf' }));
   const a = el('a', document.body); a.href = url; a.target = '_self';
@@ -143,6 +144,42 @@ async function retry(list) {
   save(); changed(); pump_();
 }
 
+// ---- Copies into a chosen folder. Inside the Hub, the Hub does the writing. ----
+const HUB = 'https://aviationhub-one.vercel.app', waits = new Map();
+let saveDir = null, fresh = false, seq_ = 0;
+addEventListener('message', e => {
+  const m = e.data && e.data.hubSaved;
+  if (m && e.origin === HUB && e.source === window.top && waits.has(m.n)) waits.get(m.n)(m);
+});
+async function writeOut(file, path, name) {
+  const clean = s => String(s).replace(/[\\/:*?"<>|]/g, '-').replace(/^\.+/, '_').trim() || '_';
+  const out = /\.pdf$/i.test(name) ? name : name + '.pdf';
+  if (window.top === window) {
+    if (!saveDir) throw fail('Choose the folder again with Download all, then retry.', true);
+    let at = saveDir;
+    for (const p of path) at = await at.getDirectoryHandle(clean(p), { create: true });
+    const w = await (await at.getFileHandle(clean(out), { create: true })).createWritable();
+    await w.write(file); await w.close(); return;
+  }
+  const n = ++seq_;
+  await new Promise((ok, no) => {
+    let limit = setTimeout(() => done(fail('Aviation Hub did not answer. Open this app from the updated Hub.', true)), 8000);
+    const done = err => { clearTimeout(limit); waits.delete(n); err ? no(err) : ok(); };
+    waits.set(n, m => {
+      if (m.ack) { clearTimeout(limit); limit = setTimeout(() => done(fail('Saving timed out.')), 600000); }
+      else done(m.ok ? null : fail(m.error, /folder|Chrome/.test(m.error)));
+    });
+    window.top.postMessage({ hubSave: { n, path, name: out, blob: file, fresh } }, HUB);
+    fresh = false;
+  });
+}
+window.cancelSaves = () => { jobs = jobs.filter(j => !(j.type === 'save' && active(j))); save(); changed(); };
+window.queueToFolder = async list => {
+  if (window.top === window) { try { saveDir = await showDirectoryPicker({ id: 'save-all', mode: 'readwrite' }); } catch (e) { return; } }
+  fresh = true;
+  list.forEach(f => add('folder', f));
+  say(''); openPage(true);
+};
 // ---- Existing actions now go through the queue ----
 download = async (id, name) => { add('download', { id, name }); };
 downloadFolder = async (title, list) => { say(''); list.forEach(f => add('download', f, title)); };
@@ -215,7 +252,7 @@ function draw_() {
     const r = el('div', t, 'arow'), name = el('div', r, 'name', j.file.name);
     if (j.group) el('small', name, '', 'From folder ' + j.group);
     if (j.error) el('small', name, 'bad', j.error + (j.status === 'retrying' ? ' Retry ' + j.tries + ' of 3.' : ''));
-    el('span', r, '', j.type === 'save' ? 'Offline save' : 'Download');
+    el('span', r, '', { save: 'Offline save', folder: 'Folder copy', download: 'Download' }[j.type]);
     el('span', r, 'pill ' + j.status, j.status === 'done' && j.type === 'download' ? 'Sent to browser' : LABEL[j.status]);
     el('span', r, '', clock(j.at));
     const acts = el('div', r, 'aacts');
