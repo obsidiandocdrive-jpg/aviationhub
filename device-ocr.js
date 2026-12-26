@@ -111,7 +111,7 @@
   }
   function start(t) {
     const doc = t.doc; seen.add(doc);
-    if (active.has(doc)) return;
+    if (active.has(doc) && !forced.has(t.id)) return;
     active.add(doc);
     chain = chain.then(() => run(t, doc)).catch(e => say('OCR failed: ' + e.message)).finally(() => active.delete(doc));
   }
@@ -122,7 +122,8 @@
 
   // Contents and index pages lose their columns as text, so they stay as printed.
   function isIndex(text) {
-    if (/^.{0,120}?\b(TABLE OF CONTENTS|CONTENTS|Table of Contents|Contents|INDEX)\b/.test(text.replace(/\s+/g, ' ').trim())) return true;
+    const heading = /^\s*(\(?[ivx]+\)\s*)?(table of contents|contents|index)(\s*\(?(cont[a-z'.]*|[ivx]+)\)?)?\s*$/i;
+    if (text.split('\n').filter(l => l.trim()).slice(0, 8).some(l => heading.test(l))) return true;
     const words = text.split(/\s+/).filter(Boolean);
     const numbers = words.filter(w => /^\d+(\.\d+)*\.*$/.test(w)).length;
     const sections = words.filter(w => /^\d+\.\d+(\.\d+)*$/.test(w)).length;
@@ -133,7 +134,7 @@
   const flow = flowPage;
   flowPage = async (t, n, box) => {
     const page = t.ocr && t.ocr.pages[n];
-    const text0 = page && page.text || (await (await t.doc.getPage(n)).getTextContent()).items.map(i => i.str).join(' ');
+    const text0 = page && page.text || (await (await t.doc.getPage(n)).getTextContent()).items.map(i => i.str + (i.hasEOL ? '\n' : ' ')).join('');
     if (isIndex(text0)) {
       const c = await picture(t.doc, n);
       box.textContent = '';
@@ -154,6 +155,27 @@
       text = /\w-$/.test(text) ? text + s : (text ? text + ' ' : '') + s;
     });
     add();
+  };
+
+  // A trailing ✓ in a menu is drawn as the same round tick as in the tree.
+  const popupOf = openPopup;
+  openPopup = (...a) => {
+    popupOf(...a);
+    popup.querySelectorAll('button').forEach(b => {
+      if (!b.textContent.endsWith(' ✓')) return;
+      b.textContent = b.textContent.slice(0, -2);
+      el('span', b, 'ob ok').style.marginLeft = '8px';
+    });
+  };
+
+  // The reader's "Saved ✓" gets the round tick too.
+  const badgesOf = badges;
+  badges = () => {
+    badgesOf();
+    const label = $('offline').querySelector('span');
+    if (!label.textContent.endsWith(' ✓')) return;
+    label.textContent = label.textContent.slice(0, -2);
+    el('span', label, 'ob ok').style.marginLeft = '6px';
   };
 
   // "Run OCR" in each PDF's menu.
