@@ -30,7 +30,7 @@ document.head.appendChild(document.createElement('style')).textContent = `
 #pinBar.row{flex-wrap:wrap;padding:2px 6px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 #pinBar.inline{margin-left:auto;min-width:0;overflow-x:auto}#pinBar.inline:not([hidden])~#star{margin-left:0}
 #pinBar button{display:flex;align-items:center;justify-content:center;flex:none;width:38px;height:38px;padding:0;border:0;background:none;border-radius:10px}
-#pinBar button:hover{background:var(--bg)}#pinBar button[aria-pressed=true]{background:#1668a840}
+#pinBar button:hover{background:var(--bg)}#pinBar i{flex:none;width:1px;height:22px;margin:0 6px;background:var(--line)}
 #pinBar button:disabled{opacity:.4}
 #pinBar .sw{width:24px;height:24px;border-radius:50%;border:1px solid #9aa7b1;display:flex;align-items:center;justify-content:center;font:600 11px system-ui}`;
 // Group each heading with its buttons, so sections can sit side by side.
@@ -52,7 +52,7 @@ if (!load('readerPinDefaults', false)) {
 }
 const bar = document.createElement('div'); bar.id = 'pinBar';
 function sync() {
-  [...bar.children].forEach(c => {
+  bar.querySelectorAll('button').forEach(c => {
     const o = c.source;
     c.hidden = o.hidden || getComputedStyle(o).display === 'none';
     c.disabled = o.disabled;
@@ -60,7 +60,13 @@ function sync() {
     c.title = o.title || name; c.setAttribute('aria-label', name);
     if (o.matches('[data-fit],[data-align],[data-theme],#offline,#flow_off')) c.setAttribute('aria-pressed', o.classList.contains('on'));
   });
+  let seen = false;
+  [...bar.children].forEach(c => {
+    if (c.tagName === 'I') { c.hidden = !seen; seen = false; }
+    else if (!c.hidden) seen = true;
+  });
 }
+// A divider shows only after a section with something visible in it.
 // Wide screens keep pins in the toolbar; narrow ones get a row below it.
 function place() {
   bar.hidden = tools.hidden || !pins.length;
@@ -73,12 +79,17 @@ function place() {
 function build() {
   bar.textContent = '';
   items().forEach(b => b.toggleAttribute('data-pinned', pins.includes(keyOf(b))));
-  pins.forEach(key => {
-    const o = items().find(b => keyOf(b) === key); if (!o) return;
+  // Pins follow the menu's order, with a divider after each section.
+  let section = null;
+  items().filter(o => pins.includes(keyOf(o))).forEach(o => {
+    const next = o.closest('.sec');
+    if (section && next !== section) el('i', bar);
+    section = next;
     const c = el('button', bar); c.type = 'button'; c.source = o;
     c.append(o.querySelector('svg, .sw').cloneNode(true));
     c.onclick = () => o.click();
   });
+  if (section) el('i', bar);
   sync(); place();
 }
 function setPinning(on) {
