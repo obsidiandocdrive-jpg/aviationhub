@@ -1,7 +1,12 @@
 // Opens the Hub from this device's copy, then fetches any newer files for the next start.
-const CACHE = 'hub-v1';
-const FILES = ['./', 'hub-search.js', 'hub-names.js', 'manifest.json', 'hub-192.png'];
-const paths = FILES.map(f => new URL(f, self.location).pathname);
+const CACHE = 'hub-v2';
+const FILES = ['./', 'hub-search.js', 'hub-names.js', 'manifest.json', 'hub-192.png',
+  'device.html', 'device-notes.js', 'hub-device.js',
+  // The PDF reader, so documents open without a connection.
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/spark-md5/3.0.2/spark-md5.min.js'];
+const urls = FILES.map(f => new URL(f, self.location).href);
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE)
   .then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
   .then(() => self.skipWaiting())));
@@ -10,12 +15,13 @@ self.addEventListener('activate', e => e.waitUntil(caches.keys()
   .then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  // Only the Hub's own files. The apps inside it always come from the network.
-  if (e.request.method !== 'GET' || url.origin !== self.location.origin || !paths.includes(url.pathname)) return;
-  const fresh = fetch(url.pathname, { cache: 'no-cache' }).then(async r => {
-    if (r.ok && !r.redirected) await (await caches.open(CACHE)).put(url.pathname, r.clone());
+  // Only the files listed above. The online apps inside the Hub come from the network.
+  const key = url.origin + url.pathname;
+  if (e.request.method !== 'GET' || !urls.includes(key)) return;
+  const fresh = fetch(key, { cache: 'no-cache' }).then(async r => {
+    if (r.ok && !r.redirected) await (await caches.open(CACHE)).put(key, r.clone());
     return r;
   });
   e.waitUntil(fresh.catch(() => {}));
-  e.respondWith(caches.match(url.pathname).then(hit => hit || fresh));
+  e.respondWith(caches.match(key).then(hit => hit || fresh));
 });
