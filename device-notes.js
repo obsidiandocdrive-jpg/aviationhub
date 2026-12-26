@@ -175,6 +175,9 @@ body:is([data-theme=dark],[data-theme=black]) #rowMenu .ic{color:#8ab4f8}
 .tbar button .ic{width:20px;height:20px;color:inherit}.tbar button:hover{background:#8ab4f833}
 .tbar button:disabled{opacity:.35;cursor:default;background:none}.tbar button.danger{color:#c62828}
 body:is([data-theme=dark],[data-theme=black]) .tbar button:not(.danger){color:#8ab4f8}
+.tbar b{padding-left:10px}
+.tbar.top{position:absolute;top:8px;right:10px;margin:0;gap:4px}
+.tbar.top button{width:38px;height:38px}
 #marks .row>button.dots,#notes .row>button.dots{display:inline-flex;flex:none;opacity:1}
 aside .row.nrow{align-items:center;border-radius:8px}
 aside .row.nrow>button.anitem{display:block;flex:1;min-width:0;height:auto;margin:3px 0;padding:8px 10px;border-radius:8px;text-align:left;color:#1b2b36}
@@ -245,7 +248,7 @@ function tick(row, set, key, redraw) {
   c.onchange = () => { c.checked ? set.add(key) : set.delete(key); redraw(); };
 }
 function toolbar(root, set, keys, start, stop, redraw, newOne, move, remove) {
-  const bar = el('div', root, 'tbar');
+  const bar = el('div', root, set ? 'tbar' : 'tbar top');
   const add = (label, pic, fn, off) => {   // icon only; the name shows on hover and is read aloud
     const b = el('button', bar, pic === 'f_bin' ? 'danger' : ''); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label);
     icon(b, pic); b.disabled = !!off; b.onclick = fn;
