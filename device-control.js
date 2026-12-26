@@ -69,11 +69,33 @@ body.reading #view{padding-bottom:6px}`);
 #tools #more .ic{width:20px;height:20px;stroke-width:2}`);
 })();
 
-// ---- Page box shows "11 / 56"; "Match X of Y" sits beside it; no empty status bar. ----
+// ---- Left toolbar: flat page chip and one search field with the match count inside. ----
 (() => {
-  const page = $('page'), total = $('total'), msg = $('msg'), box = document.createElement('span'), count = document.createElement('span');
-  box.id = 'pageBox'; count.id = 'hitCount'; count.setAttribute('role', 'status');
-  page.before(box); box.append(page, total); box.after(count);
+  const page = $('page'), total = $('total'), msg = $('msg'), find = $('find');
+  const make = (tag, id) => { const e = document.createElement(tag); if (id) e.id = id; return e; };
+  const box = make('span', 'pageBox'), wrap = make('span', 'findWrap'), count = make('span', 'hitCount');
+  count.setAttribute('role', 'status');
+  page.before(box); box.append(page, total);
+  const sep = () => { const i = make('i'); i.className = 'sep'; return i; };
+  box.before(sep()); box.after(sep());
+  // The search field is moved between rows on phones, so wrap it again after each move.
+  const x = make('button', 'findX');
+  x.type = 'button'; x.textContent = '✕'; x.title = 'Clear search'; x.setAttribute('aria-label', x.title);
+  x.onclick = () => { find.value = ''; find.dispatchEvent(new Event('input')); find.focus(); };
+  const hold = () => { find.before(wrap); wrap.append(find, count, x); };
+  hold(); matchMedia('(max-width:600px)').addEventListener('change', () => setTimeout(hold));
+  const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  const fit = () => { page.style.width = Math.max(1, native.get.call(page).length) + 'ch'; };
+  Object.defineProperty(page, 'value', { configurable: true, get: () => native.get.call(page), set: v => { native.set.call(page, v); fit(); } });
+  page.addEventListener('input', fit); fit();
+  ICONS.up = 'M6 15l6-6 6 6'; ICONS.down = 'M6 9l6 6 6-6';
+  [['findPrev', 'up'], ['findGo', 'down']].forEach(([id, n]) => { $(id).textContent = ''; icon($(id), n); });
+  // Every toolbar button gets a drawn icon of the same size, not a text character.
+  ICONS.x = 'M5 5l14 14M19 5L5 19'; ICONS.bars = 'M4 6h16M4 12h16M4 18h16';
+  ICONS.star = 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z';
+  const draw1 = (b, n) => { if (b) { b.textContent = ''; icon(b, n); } };
+  draw1($('peek'), 'bars'); draw1($('star'), 'star'); draw1($('shut'), 'x'); draw1(x, 'x');
+  draw1(document.querySelector('#findRow button[aria-label="Close search"]'), 'x');
   const slash = () => { if (total.textContent.startsWith('of ')) total.textContent = '/ ' + total.textContent.slice(3); };
   new MutationObserver(slash).observe(total, { childList: true }); slash();
   const show = () => {
@@ -84,11 +106,33 @@ body.reading #view{padding-bottom:6px}`);
   };
   new MutationObserver(show).observe(msg, { childList: true }); show();
   el('style', document.head, '', `
-#tools #pageBox{display:flex;align-items:center;flex:none;height:36px;padding-right:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
-#tools #pageBox #page{width:5ch;min-width:0;min-height:0;height:32px;padding:0 3px;border:0;background:none;text-align:right;appearance:textfield;-moz-appearance:textfield}
+#tools .sep{flex:none;width:1px;height:22px;margin:0 6px;background:var(--line)}
+#tools{padding:7px 12px;gap:10px}
+#tools #pageBox{display:flex;align-items:center;justify-content:center;gap:.5ch;flex:none;min-width:96px;height:38px;padding:0 12px;border-radius:10px;background:var(--bg);font-size:14px;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+#tools #pageBox:focus-within{box-shadow:inset 0 0 0 2px #0b57d0}
+#tools #pageBox #page{min-width:1ch;min-height:0;height:32px;padding:0;border:0;border-radius:0;outline:0;background:none;text-align:center;font:inherit;color:inherit;box-sizing:content-box;appearance:textfield;-moz-appearance:textfield}
 #tools #pageBox #page::-webkit-inner-spin-button{-webkit-appearance:none}
-#tools #pageBox #total{display:inline!important;white-space:nowrap;font-size:13px}
-#hitCount{white-space:nowrap;font-size:12px;color:var(--mute);margin-left:2px}#hitCount:empty{display:none}
+#tools #pageBox #total{display:inline!important;white-space:nowrap;font:inherit;color:inherit}
+#findWrap{display:flex;align-items:center;flex:0 1 340px;min-width:0;height:38px;padding-right:4px;border-radius:10px;background:var(--bg)}
+#findWrap:focus-within{box-shadow:inset 0 0 0 2px #0b57d0}
+#findRow #findWrap{flex:1;height:40px}
+#tools #findWrap #find,#findRow #findWrap #find{flex:1;width:0;min-width:0;height:100%;min-height:0;padding:0 8px 0 12px;border:0;outline:0;border-radius:10px;background:transparent!important}
+#hitCount{flex:none;white-space:nowrap;font-size:12px;color:var(--mute)}#hitCount:empty{display:none}
 #findCount,body.showhit #msg,body.showhit #act,body.showhit #actpan{display:none!important}
-@media(max-width:420px){#tools>button,#tools #pdfTools>button,#tools #more{width:32px;min-width:32px}#hitCount{font-size:11px}}`);
+#findRow>button{display:flex;align-items:center;justify-content:center}
+#tools button .ic,#findRow button .ic,#tools #more .ic{width:20px;height:20px;padding:0;stroke-width:2;color:var(--mute)}
+#tools #findWrap #findX .ic,#findRow #findWrap #findX .ic{width:16px;height:16px}
+#pinBar .sw{width:22px;height:22px}
+#find::-webkit-search-cancel-button{display:none}
+#tools #findWrap #findX,#findRow #findWrap #findX{display:flex;align-items:center;justify-content:center;flex:none;width:30px;min-width:30px;height:30px;min-height:0;margin-left:4px;padding:0;border:0;border-radius:50%;background:none;color:var(--mute)}
+#findWrap #findX:hover{background:#8883}
+#findWrap #find:placeholder-shown~#findX{visibility:hidden}
+@media(min-width:1000px){
+#tools .sep{display:none}
+#tools #pdfTools{gap:10px}
+#tools #pageBox{margin-left:max(16px,calc(50% - 265px))}
+#pinBar.inline{gap:8px}#pinBar i{margin:0 8px}}
+@media(max-width:999px){#tools .sep{display:none}}
+#pinBar.row{justify-content:center;gap:12px;padding:4px 8px}
+#pinBar.row>i:last-child{display:none}`);
 })();
