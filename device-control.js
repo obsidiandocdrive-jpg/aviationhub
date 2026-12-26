@@ -68,3 +68,27 @@ body.reading #view{padding-bottom:6px}`);
 #tools>button,#tools #pdfTools>button,#tools #more{width:38px;min-width:38px;height:38px;min-height:38px;padding:0;display:flex;align-items:center;justify-content:center;flex:none}
 #tools #more .ic{width:20px;height:20px;stroke-width:2}`);
 })();
+
+// ---- Page box shows "11 / 56"; "Match X of Y" sits beside it; no empty status bar. ----
+(() => {
+  const page = $('page'), total = $('total'), msg = $('msg'), box = document.createElement('span'), count = document.createElement('span');
+  box.id = 'pageBox'; count.id = 'hitCount'; count.setAttribute('role', 'status');
+  page.before(box); box.append(page, total); box.after(count);
+  const slash = () => { if (total.textContent.startsWith('of ')) total.textContent = '/ ' + total.textContent.slice(3); };
+  new MutationObserver(slash).observe(total, { childList: true }); slash();
+  const show = () => {
+    const t = msg.textContent, m = /^Page \d+, match (\d+) of (\d+)/.exec(t);
+    const text = m ? 'Match ' + m[1] + ' of ' + m[2] : /^Searching…/.test(t) ? 'Searching…' : /^No match/.test(t) ? 'No match' : '';
+    count.textContent = text;
+    document.body.classList.toggle('showhit', !!text);
+  };
+  new MutationObserver(show).observe(msg, { childList: true }); show();
+  el('style', document.head, '', `
+#tools #pageBox{display:flex;align-items:center;flex:none;height:36px;padding-right:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+#tools #pageBox #page{width:5ch;min-width:0;min-height:0;height:32px;padding:0 3px;border:0;background:none;text-align:right;appearance:textfield;-moz-appearance:textfield}
+#tools #pageBox #page::-webkit-inner-spin-button{-webkit-appearance:none}
+#tools #pageBox #total{display:inline!important;white-space:nowrap;font-size:13px}
+#hitCount{white-space:nowrap;font-size:12px;color:var(--mute);margin-left:2px}#hitCount:empty{display:none}
+#findCount,body.showhit #msg,body.showhit #act,body.showhit #actpan{display:none!important}
+@media(max-width:420px){#tools>button,#tools #pdfTools>button,#tools #more{width:32px;min-width:32px}#hitCount{font-size:11px}}`);
+})();
