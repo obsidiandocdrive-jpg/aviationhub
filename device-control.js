@@ -98,11 +98,35 @@ body.reading #view{padding-bottom:6px}`);
   draw1(document.querySelector('#findRow button[aria-label="Close search"]'), 'x');
   const slash = () => { if (total.textContent.startsWith('of ')) total.textContent = '/ ' + total.textContent.slice(3); };
   new MutationObserver(slash).observe(total, { childList: true }); slash();
+  // The reader reports matches page by page; add them up so the count covers the whole PDF.
+  const tallies = new WeakMap();
+  let asked = 0;
+  const perPage = (t, word) => {
+    const doc = t.doc;
+    let c = tallies.get(doc);
+    if (!c || c.word !== word) {
+      c = { word, pages: (async () => {
+        const all = [];
+        for (let n = 1; n <= doc.numPages; n++) all.push((await matches(t, n, word)).length);
+        return all;
+      })() };
+      tallies.set(doc, c);
+      c.pages.catch(() => tallies.delete(doc));
+    }
+    return c.pages;
+  };
+  const put = text => { count.textContent = text; document.body.classList.toggle('showhit', !!text); };
   const show = () => {
-    const t = msg.textContent, m = /^Page \d+, match (\d+) of (\d+)/.exec(t);
-    const text = m ? 'Match ' + m[1] + ' of ' + m[2] : /^Searching…/.test(t) ? 'Searching…' : /^No match/.test(t) ? 'No match' : '';
-    count.textContent = text;
-    document.body.classList.toggle('showhit', !!text);
+    const s = msg.textContent, mine = ++asked;
+    if (!/^Page \d+, match \d+ of \d+/.test(s)) return put(/^Searching…/.test(s) ? 'Searching…' : /^No match/.test(s) ? 'No match' : '');
+    const t = cur, hit = t && t.hit;
+    if (!hit || !t.doc) return put('');
+    put('Counting…');
+    perPage(t, t.word).then(all => {
+      if (mine !== asked) return;
+      const before = all.slice(0, hit.page - 1).reduce((a, b) => a + b, 0);
+      put('Match ' + (before + hit.k + 1) + ' of ' + all.reduce((a, b) => a + b, 0));
+    }, () => { if (mine === asked) put(''); });
   };
   new MutationObserver(show).observe(msg, { childList: true }); show();
   el('style', document.head, '', `
