@@ -59,3 +59,12 @@ body:is([data-theme=dark],[data-theme=black]) #readLine i{background:#8ab4f8}
 #menu #float i{background:var(--line)}
 body.reading #view{padding-bottom:6px}`);
 })();
+
+// ---- Menu button: two long bars and one short bar, the same as Aviation Library. ----
+(() => {
+  ICONS.dots = 'M4 6h16M4 12h16M4 18h10';
+  $('more').textContent = ''; icon($('more'), 'dots');
+  el('style', document.head, '', `
+#tools>button,#tools #pdfTools>button,#tools #more{width:38px;min-width:38px;height:38px;min-height:38px;padding:0;display:flex;align-items:center;justify-content:center;flex:none}
+#tools #more .ic{width:20px;height:20px;stroke-width:2}`);
+})();
