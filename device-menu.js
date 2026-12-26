@@ -40,8 +40,15 @@ openPopup = (x, y, items) => {
   popup.style.left = Math.max(8, Math.min(x, innerWidth - popup.offsetWidth - 8)) + 'px';
   popup.style.top = Math.max(8, y + popup.offsetHeight + 16 > innerHeight ? y - popup.offsetHeight - 12 : y + 12) + 'px';
 };
-folderOffline = i => {
-  const all = inFolder(i), list = all.filter(fits), title = folders[i].name;
+const chain = i => i > 0 && folders[i] ? [...chain(folders[i].parent), folders[i].name] : [];
+const placed = f => ({ ...f, path: chain(f.folder) });
+// Every PDF, including excluded folders and files already saved.
+function everything() {
+  const all = new Map(files.map(f => [f.id, placed(f)]));
+  device.files.forEach(f => { if (!all.has(f.id)) all.set(f.id, { id: f.id, name: f.name, size: sizeOf(f), modified: '', path: [device.name || 'Added files', ...(f.path ? f.path.split('/') : [])] }); });
+  return [...all.values()];
+}
+function openBox(title, all, list, single) {
   const mb = Math.round(list.reduce((a, f) => a + (f.size || 0), 0) / 1048576);
   const box = el('dialog', document.body); box.id = 'folderBox'; box.setAttribute('aria-label', 'Download or save ' + title);
   box.onclose = () => box.remove();
@@ -55,8 +62,34 @@ folderOffline = i => {
     b.disabled = !list.length;
     b.onclick = () => { box.close(); folderQueue = folderQueue.then(() => run(title, list)).catch(e => say(e.message)); };
   };
-  choice('Download to device', 'PDF files go to your Downloads folder', 'm_down', (t, l) => downloadFolder(t, l));
+  if (single) choice('Download to device', 'PDF files go to your Downloads folder', 'm_down', (t, l) => downloadFolder(t, l));
   choice('Save in this app', 'Read offline inside the app', 'm_app', (t, l) => saveFolder(t, l));
+  const can = 'showDirectoryPicker' in window;
+  choice('Save to a folder', can ? 'You pick the folder. Subfolders are kept' : 'Needs Chrome or Edge', 'm_keep', null);
+  const toFolder = box.lastElementChild; toFolder.disabled = !can || !list.length || !window.queueToFolder;
+  toFolder.onclick = () => { box.close(); queueToFolder(single ? list.map(placed) : list); };
   box.showModal();
+}
+folderOffline = i => { const all = inFolder(i); openBox(folders[i].name, all, all.filter(fits), true); };
+const allBtn = el('button', document.querySelector('aside'));
+allBtn.id = 'allBtn'; allBtn.title = 'Download all folders'; allBtn.setAttribute('aria-label', allBtn.title); icon(allBtn, 'm_down');
+allBtn.onclick = () => { const list = everything(); openBox('All folders', list, list, false); };
+// Download all and Remove all, in the reader's menu after Download.
+const menuItem = (after, id, label, pic, fn) => {
+  const b = document.createElement('button'); b.id = id; b.type = 'button'; el('span', b, '', label); icon(b, pic); b.onclick = fn; after.after(b); return b;
 };
+const removeAll = async () => {
+  await savedReady.catch(() => {});
+  const ids = Object.keys(saved);
+  if (!ids.length) return say('There are no saved copies to remove.');
+  if (!confirm('Remove all ' + ids.length + ' saved copies from this app? Your original files are not deleted.')) return;
+  if (window.cancelSaves) cancelSaves();
+  pinned.clear(); keepLocal('pinned', []);   // otherwise "Keep offline" would save them again
+  for (const id of ids) await drop(id);
+  badges(); say('Removed ' + ids.length + ' saved copies.');
+};
+const allItem = menuItem($('down'), 'downAll', 'Download all', 'm_down', () => allBtn.onclick());
+menuItem(allItem, 'removeAll', 'Remove all', 'm_bin', removeAll);
+el('style', document.head, '', '#menu #removeAll,#menu #removeAll .ic{color:#c62828}');
+el('style', document.head, '', 'aside{position:relative}@media(max-width:760px){aside{position:absolute}}#allBtn{position:absolute;top:8px;right:10px;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:none;display:flex;align-items:center;justify-content:center}#allBtn:hover{background:#8ab4f833}aside:has(#tree[hidden]) #allBtn{display:none}');
 })();
