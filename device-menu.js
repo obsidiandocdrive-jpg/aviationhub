@@ -91,5 +91,7 @@ const removeAll = async () => {
 const allItem = menuItem($('down'), 'downAll', 'Download all', 'm_down', () => allBtn.onclick());
 menuItem(allItem, 'removeAll', 'Remove all', 'm_bin', removeAll);
 el('style', document.head, '', '#menu #removeAll,#menu #removeAll .ic{color:#c62828}');
+// Page box, search and arrows stay on the left. Pinned buttons wrap instead of scrolling sideways.
+el('style', document.head, '', '#tools #pageBox{margin-left:0}#tools #pinBar.inline{flex-wrap:wrap;justify-content:flex-end;overflow:visible}#tools,#tools #pdfTools{min-width:0}');
 el('style', document.head, '', 'aside{position:relative}@media(max-width:760px){aside{position:absolute}}#allBtn{position:absolute;top:8px;right:10px;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:none;display:flex;align-items:center;justify-content:center}#allBtn:hover{background:#8ab4f833}aside:has(#tree[hidden]) #allBtn{display:none}');
 })();
