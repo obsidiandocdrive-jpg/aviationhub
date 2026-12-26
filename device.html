@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Device files</title>
+<base target="_blank">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
@@ -117,7 +118,7 @@ header #q{flex:1;width:auto;min-width:0;border:0;background:none;outline:0;paddi
 .more{font-size:12px;padding:4px 10px;border-radius:14px}.count{padding:2px 0}.end{height:1px}
 #tools{position:relative;flex-wrap:nowrap;gap:4px;padding:4px 6px;background:var(--panel);border-bottom:1px solid var(--line)}
 #tools button,#tools input{padding:4px 8px;min-height:34px}
-#peek,#more,#findPrev,#findGo,#star{border:0;background:none;min-width:34px;flex:none}
+#peek,#more,#findPrev,#findGo,#star,#shut{border:0;background:none;min-width:34px;flex:none}
 #star{font-size:20px;line-height:1}
 #pdfTools{flex:1;min-width:0;gap:4px}
 #page{width:78px;flex:none}#total{white-space:nowrap;color:var(--mute);font-size:12px}
@@ -150,7 +151,7 @@ aside .row.bmk>.item{display:flex;align-items:baseline;gap:8px;padding:6px 8px 6
 .acts:empty{display:none}
 .acts button,.acts select{font-size:12px;padding:4px 10px;max-width:100%}
 @media(max-width:480px){#total{display:none}}
-.adds{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}.adds button{border-radius:18px}
+.adds{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}.adds button{border-radius:18px}.adds button[data-icon]{width:40px;height:40px;padding:8px;border-radius:50%}.adds .ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8}.adds button[hidden]{display:none}
 #msg a{margin-left:6px}
 /* Left rail */
 #side button{gap:3px;color:var(--mute);font-weight:500}
@@ -161,7 +162,7 @@ aside .row.bmk>.item{display:flex;align-items:baseline;gap:8px;padding:6px 8px 6
 /* Toolbar: compact find box */
 #find{flex:0 1 210px;border-radius:18px;background:#e9eef6;border-color:transparent;padding:4px 12px}
 #find:focus{background:#fff;border-color:#0b57d0}
-#star{margin-left:auto}
+#star{margin-left:auto}#shut{margin-left:auto}
 /* Icon menu */
 #menu{width:288px;max-width:calc(100vw - 16px);max-height:75vh;padding:10px;border-radius:16px;gap:4px}
 #menu h3{margin:2px 4px;font-size:11px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.06em}
@@ -190,37 +191,47 @@ body.reading #view{padding-bottom:70px}
 .devhead{display:flex;align-items:center;gap:6px;padding:2px 8px 6px;font-weight:600}.devhead span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.devhead button{font-size:12px;padding:3px 10px;border-radius:14px;font-weight:400}
 /* Reflow view */
 .pg.flow{max-width:760px;padding:16px;line-height:1.6;overflow:hidden;-webkit-user-select:text;user-select:text;overflow-wrap:anywhere}
-.flow p{margin:0 0 .7em}.flow p.in{padding-left:1.4em}
+.flow p{margin:0 0 .7em;text-align:justify;-webkit-hyphens:auto;hyphens:auto}.flow b{font-weight:600}.ragged .flow p,.flow p.head{text-align:left;-webkit-hyphens:manual;hyphens:manual}.grid.two{grid-template-columns:repeat(2,1fr)}.flow p.in{padding-left:1.4em}
 .fig{margin:8px 0 14px;overflow-x:auto;cursor:zoom-in}
 .fig img{display:block;max-width:100%;height:auto;margin:auto}
 .fig.big{cursor:zoom-out}.fig.big img{max-width:none;min-width:200%}
 body.reading{touch-action:pan-x pan-y}
-#down,#drive,#offline,aside .tree-row>button:not(.item){display:none!important}
-#allow{margin:0 12px 8px}body.reading.nosb header{display:none}
-.search{height:44px}#folder{display:flex;flex:none;align-items:center;justify-content:center;width:50px;height:50px;padding:0;border-radius:50%}#folder .ic{width:26px;height:26px}#folder.on{background:#c2e7ff;border-color:#c2e7ff}
+.group{margin:12px 8px 0;font-size:13px}.group.lib{display:none}div:not(:empty)~.group.lib{display:block}
+aside .row>button.dots{font-size:18px}
+aside .row.hold{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+aside .off>.item::after{content:' (excluded)';font-size:11px}
+@media(hover:hover){aside .row>button.dots{opacity:0}aside .row:hover>button.dots,aside .row>button.dots:focus-visible{opacity:1}}
+@media(hover:none){aside .row>button.dots{display:none}}
+#rowMenu{position:fixed;z-index:20;display:flex;flex-direction:column;min-width:200px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003}
+#rowMenu button{border:0;text-align:left;padding:10px 12px}#rowMenu button:hover{background:#e9eef6}
+.tools2{position:relative;display:flex;gap:6px;flex:none}.tools2>button{display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:50%}
+#choose{position:absolute;right:0;top:50px;z-index:10;width:210px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003}#choose button{display:block;width:100%;text-align:left;border:0}#choose button:hover{background:var(--bg)}#choose .on{background:#c2e7ff;font-weight:600}#choose hr{border:0;border-top:1px solid var(--line)}
+.gname small{flex:none;font-weight:400}
+#drive{display:none!important}#allow{margin:0 12px 8px}
 </style>
 </head>
 <body>
 <header>
   <button id="burger" aria-label="Show or hide sidebar"></button>
-  <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" style="fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M4 5h16v11H4zM2 20h20"/></svg></span>
+  <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0v5l-8 5v2l8-2.5v5.5l-2 1.5V22l3.500-1 3.500 1v-2l-2-1.500V13z"/></svg></span>
   <b>Device files</b>
   <div class="search"><button id="go" aria-label="Search"></button><input id="q" type="search" placeholder="Search documents" aria-label="Search documents"></div>
-  <button id="folder" title="Choose folder" aria-label="Choose folder"></button>
+  <span class="tools2"><button id="modeBtn" aria-haspopup="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></button><button id="sortBtn" aria-haspopup="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg></button><div id="choose" role="menu" hidden></div></span>
+  <select id="nmode" hidden><option value="exact">Exact phrase</option><option value="words">All words</option><option value="path">Name + folder</option><option value="starts">Starts with</option></select>
 </header>
 
 <div id="body">
-<nav id="side" aria-label="Sections"><button data-p="tree" class="on">Files</button><button data-p="results">Search</button><button data-p="marks">Bookmarks</button><button id="refresh" title="Refresh index">Refresh</button></nav>
+<nav id="side" aria-label="Sections"><button data-p="tree" class="on">Files</button><button data-p="results">Search</button><button data-p="marks">Bookmarks</button><button data-p="saved">Saved</button><button data-p="device">Device</button><button id="refresh" title="Refresh index">Refresh</button></nav>
 <aside>
   <h2 id="heading">Files</h2>
   <div id="modes" hidden><button data-m="1" class="on">Inside files</button><button data-m="">File names</button><select id="mode" hidden><option value="1"></option><option value=""></option></select></div>
   <button id="allow" hidden></button>
-  <div id="tree" class="panel"><div class="note">Choose a folder to see its PDFs.</div></div>
+  <div id="tree" class="panel"><div class="note">Opening your library…</div></div>
   <div id="results" class="panel" hidden><div class="note">Search by file name or by words inside files.</div></div>
   <div id="marks" class="panel" hidden></div>
   <div id="saved" class="panel" hidden></div>
   <div id="device" class="panel" hidden>
-    <div class="adds"><button id="addFolder">Choose folder</button><button id="addFiles">Add files</button></div>
+    <div class="adds"><button id="addFolder">Choose folder</button><button id="addFiles" data-icon="addfile" aria-label="Add files" title="Add files"></button><button id="devInside" data-icon="inside" aria-label="Search inside files" title="Search inside files" hidden></button></div>
     <input id="pickFiles" type="file" accept="application/pdf,.pdf" multiple hidden><input id="pickFolder" type="file" webkitdirectory multiple hidden>
     <div id="local"></div>
   </div>
@@ -235,8 +246,9 @@ body.reading{touch-action:pan-x pan-y}
     <button id="peek" aria-label="Show library and search">☰</button>
     <span id="pdfTools" class="row">
       <input id="page" type="number" min="1" aria-label="Page"><span id="total"></span>
-      <input id="find" placeholder="Find in this PDF"><button id="findPrev" aria-label="Find previous" title="Previous match">↑</button><button id="findGo" aria-label="Find next" title="Next match">↓</button><button id="star" aria-label="Bookmark this page" title="Bookmark this page">☆</button>
+      <input id="find" placeholder="Search"><button id="findPrev" aria-label="Find previous" title="Previous match">↑</button><button id="findGo" aria-label="Find next" title="Next match">↓</button><button id="star" aria-label="Bookmark this page" title="Bookmark this page">☆</button>
     </span>
+    <button id="shut" aria-label="Close this document" title="Close this document">✕</button>
     <button id="more" aria-label="More actions" aria-expanded="false">⋮</button>
     <div id="menu" hidden>
       <h3>View</h3>
@@ -251,6 +263,10 @@ body.reading{touch-action:pan-x pan-y}
         <button id="flow_all" data-icon="reflow" data-fit="all" title="Everything on the page, re-wrapped"><span>All</span></button>
         <button id="flow_clean" data-icon="clean" data-fit="clean" title="Without header, footer and page numbers"><span>Clean</span></button>
         <button id="flow_smart" data-icon="smart" data-fit="smart" title="Without header and footer; tables and figures as printed"><span>Smart</span></button>
+      </div>
+      <div class="grid two">
+        <button id="align_left" data-icon="left" data-align="left" title="Reflow text with a ragged right edge"><span>Normal</span></button>
+        <button id="align_justify" data-icon="justify" data-align="justify" title="Reflow text justified to both edges"><span>Justified</span></button>
       </div>
       <h3>Document</h3>
       <div class="grid three">
@@ -267,7 +283,7 @@ body.reading{touch-action:pan-x pan-y}
   <div id="jobs" role="status"></div>
   <div id="sync" role="status"></div>
   <div id="markForm"></div>
-  <div id="view"><div class="note">Choose a PDF from your folder. Untick a folder to leave it out of searches.</div></div>
+  <div id="view"><div class="note">Choose a document from the library. To leave a folder or PDF out of searches, hover over it (or press and hold) and open its menu.</div></div>
   <div id="float" role="toolbar" aria-label="Page and zoom" hidden>
     <button id="prev" data-icon="prev" aria-label="Previous page" title="Previous page"></button><i></i>
     <button id="out" data-icon="zout" aria-label="Zoom out" title="Zoom out"></button>
@@ -285,53 +301,71 @@ const say = t => $('msg').textContent = t || '';
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('dev:' + k)) ?? d; } catch (e) { return d; } };
 const keepLocal = (k, v) => { try { localStorage.setItem('dev:' + k, JSON.stringify(v)); } catch (e) {} };
-// Everything below stands in for the Drive script: it works on the chosen folder.
-let root = null, scanning = null;
-const handles = new Map(), stampsNow = new Map();
-let opened; const folderReady = new Promise(ok => opened = ok);
-const get = k => load('dev:data:' + k, []);
-const put = (k, v) => localStorage.setItem('dev:data:' + k, JSON.stringify(v));
+// ---- The chosen folder stands in for Drive: same calls, answered on this device. ----
+// Bookmarks and open documents from the first Device page keep working.
+['data:marks', 'tabs2', 'state', 'places', 'view'].forEach(k => {
+  try { const v = localStorage.getItem('dev:' + k); if (v) localStorage.setItem('dev:' + k, v.replace(/"local_(?!\d+_)/g, '"dir_')); } catch (e) {}
+});
+let root = null, scanning = null, lastBody = '', lastBuilt = '';
+const handles = new Map();
+// The Hub menu saves the chosen folder here.
+const rootStore = value => new Promise(ok => {
+  const r = indexedDB.open('device-files', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onerror = () => ok();
+  r.onsuccess = () => {
+    const d = r.result, t = d.transaction('kv', value ? 'readwrite' : 'readonly'), s = t.objectStore('kv');
+    const q = value ? s.put(value, 'root') : s.get('root');
+    t.oncomplete = () => { d.close(); ok(q.result); };
+    t.onerror = () => { d.close(); ok(); };
+  };
+});
+function askAccess() {
+  $('allow').textContent = root ? 'Show files in ' + root.name : 'Choose folder'; $('allow').hidden = false;
+}
 async function scanFolder() {
-  root = root || await store('root');
-  if (!root) throw new Error('Choose a folder to begin.');
+  root = await rootStore() || null;
+  if (!root) { askAccess(); throw new Error('Choose a folder to begin.'); }
   if (await root.queryPermission({ mode: 'read' }) !== 'granted') { askAccess(); throw new Error('Allow access to see your files.'); }
-  const folders = [['d:', '', -1]], list = [], found = new Map(), changed = [];
+  const folders = [['d:', '', -1]], list = [], found = new Map();
   async function walk(dir, path, at) {
-    for await (const h of dir.values()) {
+    const all = [];
+    for await (const h of dir.values()) all.push(h);
+    all.sort((a, b) => a.name < b.name ? -1 : 1);
+    for (const h of all) {
       if (h.kind === 'directory') {
         const i = folders.push(['d:' + path + h.name, h.name, at]) - 1;
         await walk(h, path + h.name + '/', i).catch(() => {});
       } else if (/\.pdf$/i.test(h.name)) {
         const file = await h.getFile().catch(() => null); if (!file) continue;
-        const id = 'local_' + path + h.name, stamp = file.lastModified + ':' + file.size;
-        found.set(id, h); list.push([id, h.name, at, 1, stamp, file.size]);
-        if (stampsNow.has(id) && stampsNow.get(id) !== stamp) changed.push(id);
-        stampsNow.set(id, stamp);
+        const id = 'dir_' + path + h.name;
+        found.set(id, h); list.push([id, h.name, at, 1, new Date(file.lastModified).toISOString(), file.size]);
       }
     }
   }
   await walk(root, '', 0);
   handles.clear(); found.forEach((h, id) => handles.set(id, h));
-  opened(); $('allow').hidden = true; markFolder(true);
-  setTimeout(() => changed.forEach(reload));
-  return JSON.stringify({ folders, files: list });
+  $('allow').hidden = true;
+  const body = JSON.stringify({ folders, files: list }).slice(1);
+  if (body !== lastBody) { lastBody = body; lastBuilt = new Date().toISOString(); }
+  return '{"built":"' + lastBuilt + '",' + body;
 }
-const getIndex = () => scanning || (scanning = scanFolder().finally(() => scanning = null));
-function markFolder(on) {
-  const b = $('folder'), label = on ? 'Change folder (' + root.name + ')' : 'Choose folder';
-  b.classList.toggle('on', on); b.title = label; b.setAttribute('aria-label', label);
+async function getIndex(known) {
+  const json = await (scanning || (scanning = scanFolder().finally(() => scanning = null)));
+  return known === lastBuilt ? '' : json;
 }
-function askAccess() {
-  markFolder(false);
-  $('allow').textContent = 'Show files in ' + root.name; $('allow').hidden = false;
+async function fileBytes(id) {
+  if (!handles.has(id)) await getIndex().catch(() => {});
+  const h = handles.get(id); if (!h) return null;
+  try { return new Uint8Array(await (await h.getFile()).arrayBuffer()); } catch (e) { return null; }
 }
 async function searchInside(raw) {
   const phrase = raw.replace(/"/g, '').replace(/\s+/g, ' ').toLowerCase();
   const words = /^".+"$/.test(raw) ? [phrase] : phrase.split(' ');
-  const hits = [], line = el('div', $('jobs')); let n = 0;
+  const typed = $('q').value, hits = [], line = el('div', $('jobs')); let n = 0;
   try {
     for (const f of [...files]) {
-      if ($('q').value.trim() !== raw) break;
+      if ($('q').value !== typed) break;
       line.textContent = 'Reading PDFs: ' + (++n) + ' of ' + files.length;
       const pages = await pageTexts(f).catch(() => null); if (!pages) continue;
       const text = pages.join(' ').toLowerCase();
@@ -340,17 +374,19 @@ async function searchInside(raw) {
   } finally { line.remove(); }
   return hits;
 }
+const data = k => load('data:' + k, []);
+const put = (k, v) => localStorage.setItem('dev:data:' + k, JSON.stringify(v));
 const LOCAL = {
-  start: () => ({ excluded: get('excluded'), marks: get('marks'), bmFolders: get('folders') }),
-  getIndex, refreshIndex: getIndex, searchInside,
+  start: () => ({ excluded: data('excluded'), marks: data('marks'), bmFolders: data('folders') }),
+  getIndex, refreshIndex: () => getIndex(), searchInside,
   setExcluded: v => put('excluded', v), saveBookmarkFolders: v => put('folders', v),
-  addBookmark: b => put('marks', get('marks').filter(x => x.key !== b.key).concat(b)),
-  deleteBookmark: k => put('marks', get('marks').filter(x => x.key !== k)),
-  moveBookmarks: moves => put('marks', get('marks').map(x => { const m = moves.find(m => m.key === x.key); return m ? { ...x, folder: m.folder } : x; }))
+  addBookmark: b => put('marks', data('marks').filter(x => x.key !== b.key).concat(b)),
+  deleteBookmark: k => put('marks', data('marks').filter(x => x.key !== k)),
+  moveBookmarks: moves => put('marks', data('marks').map(x => { const m = moves.find(m => m.key === x.key); return m ? { ...x, folder: m.folder } : x; }))
 };
 const call = async (name, arg) => LOCAL[name](arg);
 function server(name, arg, ok, fail) {
-  call(name, arg).then(ok, e => { say(e.message); if (fail) fail(e); });
+  call(name, arg, 360000).then(ok, e => { say(e.message); if (fail) fail(e); });
 }
 // Changes are kept on this device until the server confirms them, and sent in order.
 let outbox = load('outbox', []), sending = false, ready = false, retryIn = 2000, retryTimer = 0, syncError = '';
@@ -398,7 +434,7 @@ function runJobs() {
     if (i < 0) { if (bulk) return; i = 0; }
     const j = jobs.splice(i, 1)[0], low = !j.urgent;
     slots++; if (low) bulk++;
-    call('getPdf', j.id, 360000).then(j.ok, j.no).finally(() => {
+    getData(j.id).then(j.ok, j.no).finally(() => {
       slots--; if (low) bulk--; waiting.delete(j.id); busy.delete(j.id); badges(); runJobs();
     });
   }
@@ -406,6 +442,15 @@ function runJobs() {
 function el(tag, parent, cls, text) {
   const e = document.createElement(tag); e.className = cls || ''; e.textContent = text || '';
   parent.append(e); return e;
+}
+// A tree is replaced on screen only when what it shows has changed.
+const drawnAs = new WeakMap();
+function paintTree(box, build) {
+  const next = document.createElement('div');
+  build(next);
+  const html = next.innerHTML;
+  if (drawnAs.get(box) === html) return false;
+  drawnAs.set(box, html); box.replaceChildren(...next.childNodes); return true;
 }
 const ICONS = {
   menu: 'M4 6h16M4 12h16M4 18h16', chev: 'M9 6l6 6-6 6',
@@ -421,7 +466,10 @@ const ICONS = {
   page: 'M5 3h14v18H5zM12 7v10M9 10l3-3 3 3M9 14l3 3 3-3', visible: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 10h8M8 14h8',
   reflow: 'M4 6h16M4 12h13a3 3 0 0 1 0 6h-4M15 16l-2 2 2 2M4 18h5',
   clean: 'M4 4h16M4 20h16M6 9h12M6 12h12M6 15h8', smart: 'M4 5h16M4 9h16M4 13h16v7H4zM12 13v7',
+  left: 'M4 6h16M4 10h10M4 14h16M4 18h10', justify: 'M4 6h16M4 10h16M4 14h16M4 18h16',
   chapters: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', down: 'M12 3v10M8 9l4 4 4-4M4 15v5h16v-5',
+  addfile: 'M6 3h9l4 4v14H6zM15 3v4h4M12.5 11v6M9.5 14h6',
+  inside: 'M13 21H6V3h9l4 4v3M9 9h5M9 13h2M16 13a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18.2 18.2L21 21',
   drive: 'M14 4h6v6M20 4l-9 9M19 13v7H4V6h7', close: 'M6 6l12 12M18 6L6 18'
 };
 function icon(parent, name) {
@@ -447,7 +495,7 @@ function panel(name) {
 const dbp = new Promise(ok => {
   setTimeout(() => ok(null), 8000);   // a phone waking the app can take several seconds
   try {
-    const r = indexedDB.open('device-files', 1);
+    const r = indexedDB.open('device-reader', 1);
     r.onupgradeneeded = () => r.result.createObjectStore('kv');
     r.onsuccess = () => ok(r.result); r.onerror = () => ok(null);
   } catch (e) { ok(null); }
@@ -463,26 +511,55 @@ async function store(key, value) {
     } catch (e) { ok(); }
   });
 }
-let folders = [], files = [], saved = {}, stamps = {}, kinds = new Map();
+let folders = [], files = [], saved = {}, stamps = {}, kinds = new Map(), byId = new Map();
 const TYPES = { 1: 'PDF', 2: 'Word', 3: 'PowerPoint', 4: 'Google Doc', 5: 'Google Slides' };
 const ICON_OF = { 2: 'doc', 4: 'doc', 3: 'slides', 5: 'slides' };
 // Converted files are checked by the script, after conversion.
 const fits = () => true;
+// PDFs over 25 MB arrive in parts. An open document can be read while they are still arriving.
+const loads = new Map(), onStart = new Map();   // downloads in progress, and who waits for them to begin
+async function getData(id) {
+  const bytes = await fileBytes(id);
+  if (!bytes) throw new Error(handles.has(id) ? 'Could not read this file.' : 'Allow access to the folder, then open the file again.');
+  return bytes;
+}
+// Opens a document from a download that is still running.
+function openEarly(t, load) {
+  const range = new pdfjsLib.PDFDataRangeTransport(load.size, null);
+  range.requestDataRange = (begin, end) => load.need(begin, end, () => range.onDataRange(begin, load.bytes.slice(begin, end)));
+  const task = pdfjsLib.getDocument({ range, length: load.size, rangeChunkSize: 262144,
+    disableStream: true, disableAutoFetch: true, isEvalSupported: false });
+  const done = task.promise.then(doc => {
+    if (!tabs.includes(t)) { task.destroy(); return false; }
+    t.doc = doc; if (cur === t) { say(''); draw(); }
+    return true;
+  }, () => false);
+  return { task, done };
+}
+// PDFs are kept as bytes. Copies saved earlier are text and still open.
+// A copy is returned, because the PDF reader takes over the memory it is given.
+function bytesOf(data) {
+  if (typeof data !== 'string') return data.slice();
+  const s = atob(data), bytes = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) bytes[i] = s.charCodeAt(i);
+  return bytes;
+}
 const busy = new Set();
 // Offline indicator: '' not saved, 'ok' saved, 'old' Drive has a newer version, 'busy' saving.
 function state(id) {
   if (busy.has(id)) return 'busy';
   if (!saved[id]) return '';
-  const f = files.find(x => x.id === id);
+  const f = byId.get(id);
   return f && stamps[id] && f.modified !== stamps[id] ? 'old' : 'ok';
 }
 function folderState(i) {
+  if (!busy.size && !Object.keys(saved).length) return '';
   const list = inFolder(i).filter(fits), s = list.map(f => state(f.id));
   if (s.includes('busy')) return 'busy';
   if (!s.length || s.includes('')) return '';
   return s.includes('old') ? 'old' : 'ok';
 }
-const tips = { ok: 'Available offline', old: 'Saved copy is older than the one in Drive', busy: 'Saving for offline' };
+const tips = { ok: 'Available offline', old: 'Saved copy is older than the file in the folder', busy: 'Saving for offline' };
 function badges() {
   document.querySelectorAll('aside [data-id]').forEach(b => b.classList.toggle('cur', !!cur && b.dataset.id === cur.id));
   document.querySelectorAll('[data-doc]').forEach(h => h.classList.toggle('cur', !!cur && h.dataset.doc === cur.id));
@@ -512,98 +589,218 @@ async function keep(f, stamp, data) {
 }
 const isLocal = id => id.indexOf('local_') === 0;
 // The top search box also narrows the Bookmarks, Saved and Device lists.
+// "Starts with" looks at file names only, from the very first character.
+const startsMode = () => $('nmode').value === 'starts';
 function filterWords() {
   const raw = $('q').value.trim(), phrase = raw.replace(/"/g, '').replace(/\s+/g, ' ').toLowerCase();
-  return phrase.length < 2 ? [] : /^".+"$/.test(raw) ? [phrase] : phrase.split(' ');
+  return phrase.length < 2 ? [] : $('nmode').value === 'exact' || startsMode() || /^".+"$/.test(raw) ? [phrase] : phrase.split(' ');
 }
-const passes = text => filterWords().every(w => text.toLowerCase().includes(w));
+$('nmode').value = load('nameMode', 'exact');
+$('nmode').onchange = () => { keepLocal('nameMode', $('nmode').value); if ($('q').value.trim()) search(); };
+// Sorting, shared by every file list.
+let sortBy = load('sortBy', 'path'), sortDesc = load('sortDesc', false);
+const natural = new Intl.Collator(undefined, { numeric: true }).compare;
+const timeOf = t => t ? new Date(t).getTime() : 0;
+const dated = t => t ? 'Modified ' + new Date(t).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+const joined = (...parts) => parts.filter(Boolean).join(' · ');
+function order(a, b) {
+  const d = sortBy === 'modified' ? timeOf(a.modified) - timeOf(b.modified) : sortBy === 'path' ? natural(a.path || '', b.path || '') : 0;
+  return (d || natural(a.name, b.name)) * (sortDesc ? -1 : 1);
+}
+const inLibrary = f => ({ name: f.name, path: pathOf(f.folder), modified: f.modified });
+const orderLibrary = (a, b) => order(inLibrary(a), inLibrary(b));
+// Folders have no date, so they stay in name order.
+const orderNames = (a, b) => natural(a, b) * (sortDesc && sortBy !== 'modified' ? -1 : 1);
+function infoOf(id, name) {
+  const f = byId.get(id);
+  if (f) return inLibrary(f);
+  const d = device.files.find(f => f.id === id);
+  return { name, path: d ? d.path : '', modified: d ? d.modified : stamps[id] };
+}
+function choose(btn, groups) {
+  const m = $('choose'), shut = !m.hidden && m.dataset.for === btn.id;
+  m.textContent = ''; m.hidden = shut; m.dataset.for = btn.id;
+  groups.forEach(([items, current, pick], i) => {
+    if (i) el('hr', m);
+    items.forEach(([value, label]) => {
+      const b = el('button', m, value === current ? 'on' : '', label);
+      b.setAttribute('role', 'menuitemradio'); b.setAttribute('aria-checked', value === current);
+      b.onclick = () => { m.hidden = true; pick(value); };
+    });
+  });
+}
+const MODES = [['exact', 'Exact phrase'], ['words', 'All words'], ['path', 'Name + folder'], ['starts', 'Starts with']];
+const SORTS = [['name', 'Name'], ['path', 'Path'], ['modified', 'Date modified']];
+function labels() {
+  const mode = 'Search type: ' + MODES.find(x => x[0] === $('nmode').value)[1];
+  const sort = 'Sort: ' + SORTS.find(x => x[0] === sortBy)[1] + (sortDesc ? ', descending' : ', ascending');
+  [['modeBtn', mode], ['sortBtn', sort]].forEach(([id, t]) => { $(id).title = t; $(id).setAttribute('aria-label', t); });
+}
+function resort() { keepLocal('sortBy', sortBy); keepLocal('sortDesc', sortDesc); labels(); redrawLists(); showSaved(); showMarks(bm); }
+$('modeBtn').onclick = () => choose($('modeBtn'), [[MODES, $('nmode').value, v => { $('nmode').value = v; $('nmode').onchange(); labels(); }]]);
+$('sortBtn').onclick = () => choose($('sortBtn'), [[SORTS, sortBy, v => { sortBy = v; resort(); }],
+  [[[false, 'Ascending'], [true, 'Descending']], sortDesc, v => { sortDesc = v; resort(); }]]);
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.tools2')) $('choose').hidden = true; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('choose').hidden = true; });
+// Does a file name match, under the chosen mode?
+function nameHit(name, path) {
+  const text = ($('nmode').value === 'path' ? name + ' ' + path : name).replace(/\s+/g, ' ').toLowerCase();
+  return filterWords().every(w => startsMode() ? text.startsWith(w) : text.includes(w));
+}
+// Names in the whole device folder are searched by Aviation Hub, in its saved index.
+let hubReply = null, hubTimer = 0;
+const hubBoxes = new Set();
+const hubCurrent = () => hubReply && hubReply.q === $('q').value.trim() && hubReply.mode === $('nmode').value && hubReply.sort === sortBy && hubReply.desc === sortDesc;
+function hubFind(box) {
+  hubBoxes.add(box); drawHub(box); clearTimeout(hubTimer);
+  if (hubCurrent() || window.top === window) return;
+  hubTimer = setTimeout(() => window.top.postMessage({ hubSearch: { q: $('q').value.trim(), mode: $('nmode').value, sort: sortBy, desc: sortDesc } }, HUB_ORIGIN), 250);
+}
+function drawHub(box) {
+  box.textContent = '';
+  if (!hubCurrent()) return el('div', box, 'note', 'Searching all device files…');
+  const r = hubReply;
+  el('div', box, 'note', (r.total ? r.total + ' file name match(es).' : 'No file names match.')
+    + (r.total > r.results.length ? ' First ' + r.results.length + ' shown; type more to narrow.' : '')
+    + (r.building ? ' Index updating (' + r.count + ' files).' : '')
+    + (r.access ? '' : ' Allow folder access to open files and update the index.'));
+  r.results.forEach(([path, name, time]) => {
+    const f = device.files.find(f => !f.loose && f.path === path && f.name === name);
+    if (devSkipped(f || { id: '', path })) return;
+    const row = el('div', box, 'row');
+    fileButton(row, f ? f.id : '', true, name, joined(path, dated(time)), () => openHubFile(path, name));
+    if (f) deviceMenu(row, f);
+  });
+  badges();
+}
+// A file in a folder not yet read: ask the Hub for that folder, then open it.
+async function openHubFile(path, name) {
+  const find = () => device.files.find(f => !f.loose && f.path === path && f.name === name);
+  let f = find();
+  if (!f) {
+    if (!hubLive) { askHub('access'); return say('Waiting for Aviation Hub. If an “Allow access” button appears at the bottom, tap it, then select the file again.'); }
+    say('Opening ' + name + '…'); askList(path);
+    for (let i = 0; i < 200 && !(f = find()); i++) await new Promise(ok => setTimeout(ok, 100));
+    if (!f) return say('Could not open ' + name + '. It may have been moved or renamed.');
+  }
+  openDoc({ id: f.id, name, pdf: true });
+}
+addEventListener('message', e => {
+  if (e.origin !== HUB_ORIGIN || e.source !== window.top || !e.data || !e.data.hubResults) return;
+  hubReply = e.data.hubResults;
+  hubBoxes.forEach(b => b.isConnected ? drawHub(b) : hubBoxes.delete(b));
+});
+const passes = text => filterWords().every(w => startsMode() ? text.toLowerCase().startsWith(w) : text.toLowerCase().includes(w));
+const markText = x => startsMode() ? x.name : x.label + ' ' + x.name + ' ' + (x.folder || '');
 const onList = () => ['marks', 'saved', 'device'].some(id => !$(id).hidden);
 const noMatch = (box, what) => el('div', box, 'note', 'No ' + what + ' match "' + $('q').value.trim() + '".');
 function filterLists() { showMarks(bm); showSaved(); drawDevice(); }
 function showSaved() {
   const box = $('saved'); box.textContent = '';
-  const all = Object.keys(saved).filter(id => !isLocal(id)), ids = all.filter(id => passes(saved[id])).sort((a, b) => saved[a].localeCompare(saved[b], undefined, { numeric: true }));
+  const all = Object.keys(saved).filter(id => !isLocal(id)), ids = all.filter(id => passes(saved[id])).sort((a, b) => order(infoOf(a, saved[a]), infoOf(b, saved[b])));
   if (!all.length) el('div', box, 'note', 'PDFs you open or save are listed here.');
   else if (!ids.length) noMatch(box, 'saved files');
   ids.forEach(id => {
     const row = el('div', box, 'row');
-    badge(fileButton(row, id, true, saved[id], '', () => openDoc({ id, name: saved[id], pdf: true })), 'file', id);
+    badge(fileButton(row, id, true, saved[id], dated(infoOf(id, saved[id]).modified), () => openDoc({ id, name: saved[id], pdf: true })), 'file', id);
     const x = el('button', row, '', '✕'); x.title = 'Remove from this app'; x.onclick = () => drop(id);
   });
   badges();
 }
 // The Device section: the chosen folder is remembered, with a copy of its PDFs for next time.
-let device = { name: '', files: [] }, copying = 0;
-const picked = new Map(), devOpen = new Set();
+let device = { name: '', files: [] };
+const picked = new Map(), devOpen = new Set(load('view', {}).devOpen || []);
 const LIMIT = 100 * 1024 * 1024;
 const deviceId = f => 'local_' + f.size + '_' + encodeURIComponent(f.name);
 function drawDevice() {
-  const box = $('local'); box.textContent = '';
+  paintTree($('local'), buildDevice); badges();
+}
+function buildDevice(box) {
   $('addFolder').textContent = device.name ? 'Change folder' : 'Choose folder';
+  $('devInside').hidden = !filterWords().length || (!device.files.length && !(device.dirs || []).length);
+  $('addFolder').hidden = !!device.hub || !('webkitdirectory' in $('pickFolder'));
   if (device.name) {
     const head = el('div', box, 'devhead'); el('span', head, '', device.name);
-    el('button', head, '', 'Remove').onclick = () => setDevice('', device.files.filter(f => f.loose));
+    if (!device.hub) el('button', head, '', 'Remove').onclick = () => setDevice('', device.files.filter(f => f.loose));
+
   }
-  if (!device.files.length) el('div', box, 'note', device.name ? 'No PDF files in this folder.' : 'Choose a folder on this phone, tablet or computer. It stays listed here and nothing is uploaded.');
+  if (!device.files.length && !(device.dirs || []).length) el('div', box, 'note', device.name ? 'No PDF files in this folder.' : 'Choose a folder on this phone, tablet or computer. It stays listed here and nothing is uploaded.');
   else if (filterWords().length) {
-    const found = device.files.filter(f => passes(f.path + ' ' + f.name)).sort(byName);
-    if (!found.length) noMatch(box, 'device files');
+
+    const found = device.files.filter(f => (!device.hub || f.loose) && !devSkipped(f) && nameHit(f.name, f.path)).sort(order);
+    if (!found.length && !device.hub) noMatch(box, 'device files');
     found.forEach(f => deviceRow(box, f, f.path));
+    if (device.hub) hubFind(el('div', box));
   } else deviceLevel(el('div', box), '');
-  badges();
 }
 function deviceRow(parent, f, sub) {
   const row = el('div', parent, 'row');
-  fileButton(row, f.id, true, f.name, sub || '', () => openDoc({ id: f.id, name: f.name, pdf: true }));
-  if (!f.loose) return;
-  const x = el('button', row, '', '✕'); x.title = 'Remove from this app';
-  x.onclick = () => setDevice(device.name, device.files.filter(o => o !== f));
+  fileButton(row, f.id, true, f.name, joined(sub, dated(f.modified)), () => openDoc({ id: f.id, name: f.name, pdf: true }));
+  deviceMenu(row, f);
 }
 // One level of the folder: its subfolders, then its PDFs. A subfolder is read when you open it.
+// Files and subfolders of every device folder, worked out once for each new list.
+const grouped = new WeakMap();
+function groupsOf(d) {
+  let g = grouped.get(d);
+  if (g && g.files === d.files && g.count === d.files.length && g.hub === d.hub && g.list === d.dirs) return g;
+  g = { files: d.files, count: d.files.length, hub: d.hub, list: d.dirs, here: new Map(), subs: new Map() };
+  const addDir = path => {
+    let parent = '';
+    if (path) path.split('/').forEach(name => {
+      if (!g.subs.has(parent)) g.subs.set(parent, new Set());
+      g.subs.get(parent).add(name); parent = parent ? parent + '/' + name : name;
+    });
+  };
+  d.files.forEach(f => {
+    if (!g.here.has(f.path)) { g.here.set(f.path, []); addDir(f.path); }
+    g.here.get(f.path).push(f);
+  });
+  if (d.hub) (d.dirs || []).forEach(addDir);
+  grouped.set(d, g); return g;
+}
 function deviceLevel(parent, path) {
   parent.textContent = '';
-  const dirs = new Set(), here = [];
-  device.files.forEach(f => {
-    if (f.path === path) return here.push(f);
-    if (!path || f.path.startsWith(path + '/')) dirs.add(f.path.slice(path ? path.length + 1 : 0).split('/')[0]);
-  });
-  [...dirs].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).forEach(d => {
+  const g = groupsOf(device), dirs = new Set(g.subs.get(path)), here = [...(g.here.get(path) || [])];
+  [...dirs].sort(orderNames).forEach(d => {
     const full = path ? path + '/' + d : d, row = el('div', parent, 'row'), kids = el('div', parent, 'kids');
     const name = button(row, d, '', () => {
-      devOpen.has(full) ? devOpen.delete(full) : devOpen.add(full); show();
+      devOpen.has(full) ? devOpen.delete(full) : devOpen.add(full); show(); badges();
+      if (device.hub && !hubLive && devOpen.has(full)) askHub('access');
     });
     name.classList.add('dir'); icon(name, 'folder'); icon(name, 'chev');
+    const key = devKey(full);
+    if (devOff.has(key)) row.classList.add('off');
+    rowMenu(row, d, () => [[excludeLabel(devOff.has(key)), () => toggleDevice(key)]]);
     const show = () => {
       const open = devOpen.has(full);
       kids.hidden = !open; name.classList.toggle('open', open); name.setAttribute('aria-expanded', open);
-      if (open) { deviceLevel(kids, full); badges(); }
+      if (open) { deviceLevel(kids, full); askList(full); }
     };
     show();
   });
-  here.sort(byName).forEach(f => deviceRow(parent, f));
+  here.sort(order).forEach(f => deviceRow(parent, f));
+  if (path && device.hub && !dirs.size && !here.length) el('div', parent, 'note', hubRead.has(path) ? 'No PDF files here.' : hubLive ? 'Reading…' : 'Waiting for Aviation Hub…');
 }
 // Replace the list, and clear the copies and tabs of files that are no longer in it.
 async function setDevice(name, list) {
   const stay = new Set(list.map(f => f.id)), gone = device.files.filter(f => !stay.has(f.id));
-  device = { name, files: list }; drawDevice();
+  device = { name, files: list, hub: device.hub, dirs: device.hub ? device.dirs : undefined }; drawDevice();
   await store('device', device);
+  searchDevice();
   for (const f of gone) {
+    texts.delete(f.id); await store('txt_' + f.id, null);
     const t = tabs.find(t => t.id === f.id); if (t) closeTab(t);
     picked.delete(f.id); await store('dev_' + f.id, null); await store('pdf_' + f.id, null);
   }
 }
-async function copyFiles(list) {
-  const run = ++copying, line = el('div', $('jobs'));
-  let done = 0, failed = 0;
-  for (const f of list) {
-    if (run !== copying) break;
-    line.textContent = 'Keeping files for next time: ' + (++done) + ' of ' + list.length;
-    const file = picked.get(f.id);
-    if (!file) continue;
-    if (file.size > LIMIT || !await store('dev_' + f.id, file)) failed++;
-  }
-  line.remove();
-  if (run === copying && failed) say(failed + ' file(s) could not be kept. They open now, but choose the folder again after restarting.');
+// A device file is copied into app storage the first time it is opened.
+const opened = new Set(load('devOpened', []));
+async function keepOpened(id) {
+  if (!opened.has(id)) { opened.add(id); keepLocal('devOpened', [...opened]); }
+  const file = picked.get(id);
+  if (!file || await store('dev_' + id)) return;
+  if (file.size > LIMIT || !await store('dev_' + id, file)) say('This file could not be kept. Choose the folder again after restarting.');
 }
 async function addLocal(input, folder) {
   const chosen = [...input.files].filter(f => /\.pdf$/i.test(f.name)); input.value = '';
@@ -630,26 +827,127 @@ async function addLocal(input, folder) {
   say('');
   await setDevice(name, rest.concat(list));
   // Drop the earlier copy of an edited file before showing the new one.
-  for (const id of changed) { await store('dev_' + id, null); await store('pdf_' + id, null); reload(id); }
+  for (const id of changed) { await store('dev_' + id, null); await store('pdf_' + id, null); texts.delete(id); await store('txt_' + id, null); reload(id); }
+  if (changed.length) searchDevice();
   if (!folder && list.length === 1) openDoc({ id: list[0].id, name: list[0].name, pdf: true });
-  copyFiles(list);
+  if (cur && isLocal(cur.id) && !cur.doc && !cur.loading) select(cur);
 }
-// The contents of a file in the folder.
+// Aviation Hub can read a folder on this computer and pass its PDFs here.
+const HUB_ORIGIN = 'https://aviationhub-one.vercel.app';
+let hubQueue = Promise.resolve(), hubLive = false;
+const hubRead = new Set(), hubAsked = new Set();   // folders the Hub has read, or been asked for, this visit
+// Ask the Hub to read one folder. It reads nothing below it.
+function askList(path) {
+  if (!hubLive || !device.hub || hubRead.has(path) || hubAsked.has(path) || window.top === window) return;
+  hubAsked.add(path); window.top.postMessage({ hubList: path }, HUB_ORIGIN);
+}
+// Is this folder still there, going by the folders that have been read?
+const stillThere = (path, read, dirs) => !path || path.split('/').every((p, i, a) =>
+  !read.has(a.slice(0, i).join('/')) || dirs.has(a.slice(0, i + 1).join('/')));
+const askHub = what => { if (window.top !== window) window.top.postMessage({ hub: what }, HUB_ORIGIN); };
+addEventListener('message', e => {
+  if (e.origin !== HUB_ORIGIN || e.source !== window.top || !e.data || !('hubFiles' in e.data)) return;
+  hubQueue = hubQueue.then(() => useHubFiles(e.data.hubFiles)).catch(err => say(err.message));
+});
+// Before folder access is allowed, the Hub sends the file names it saved last time.
+addEventListener('message', e => {
+  if (e.origin !== HUB_ORIGIN || e.source !== window.top || !e.data || !e.data.hubNames) return;
+  hubQueue = hubQueue.then(() => useHubNames(e.data.hubNames)).catch(err => say(err.message));
+});
+async function useHubNames({ name, data }) {
+  await savedReady.catch(() => {});
+  if (hubLive) return;   // the real folder has already arrived
+  const same = device.name === name;
+  const list = device.files.filter(f => same || f.loose), dirs = new Set(same ? device.dirs || [] : []);
+  const have = new Set(list.filter(f => !f.loose).map(f => f.path + '/' + f.name));
+  const before = list.length + '|' + dirs.size;
+  data.forEach(([path, names]) => {
+    path.split('/').forEach((p, i, a) => { if (p) dirs.add(a.slice(0, i + 1).join('/')); });
+    names.forEach(n => {
+      const [file, time] = Array.isArray(n) ? n : [n, 0];
+      if (!have.has(path + '/' + file)) list.push({ id: 'local_0_' + encodeURIComponent(path + '/' + file), name: file, path, modified: time });
+    });
+  });
+  if (same && device.hub && before === list.length + '|' + dirs.size) return;
+  device.hub = true; device.dirs = [...dirs];
+  await setDevice(name, list);
+}
+async function useHubFiles(folder) {
+  await savedReady.catch(() => {});
+  if (!folder) {
+    hubLive = false; hubRead.clear(); hubAsked.clear();
+    if (!device.hub) return;
+    device.hub = false;
+    return setDevice('', device.files.filter(f => f.loose));
+  }
+  const first = !device.hub, same = device.name === folder.name;
+  const old = device.files.filter(f => !f.loose);
+  const before = new Map(same ? old.map(f => [f.path + '/' + f.name, f]) : []);
+  // An older Hub sends the whole folder and no list of what it read.
+  const read = folder.listed ? new Set(folder.listed) : null;
+  const dirs = new Set(folder.dirs || []);
+  let kept = [];
+  if (read && same) {
+    (device.dirs || []).forEach(d => { if (!read.has(parentOf(d)) && stillThere(d, read, dirs)) dirs.add(d); });
+    // Files in folders not read this time stay listed.
+    kept = old.filter(f => !read.has(f.path) && stillThere(f.path, read, dirs));
+  }
+  const used = new Set(kept.map(f => f.id)), changed = [];
+  let list = folder.files.map(({ path, file }) => {
+    const was = before.get(path + '/' + file.name);
+    let id = was ? was.id : deviceId(file);
+    if (used.has(id)) id += '_' + encodeURIComponent(path);
+    used.add(id); picked.set(id, file);
+
+    if (was && was.modified !== file.lastModified) changed.push(id);
+    return { id, name: file.name, path, modified: file.lastModified };
+  });
+  list = list.concat(kept);
+  const sameDirs = !!device.dirs && device.dirs.length === dirs.size && device.dirs.every(d => dirs.has(d));
+  const unchanged = !first && same && sameDirs && !changed.length && list.length === old.length && list.every(f => before.has(f.path + '/' + f.name));
+  hubLive = true;
+  if (read) read.forEach(p => hubRead.add(p));
+  if (!same) { devOpen.clear(); hubRead.clear(); hubAsked.clear(); if (read) read.forEach(p => hubRead.add(p)); }
+  if (!unchanged) {
+    device.hub = true; device.dirs = read ? [...dirs] : undefined;
+    await setDevice(folder.name, device.files.filter(f => f.loose && !used.has(f.id)).concat(list));
+    if (first) for (const f of list) await store('dev_' + f.id, null);
+    for (const id of changed) { await store('dev_' + id, null); await store('pdf_' + id, null); texts.delete(id); await store('txt_' + id, null); reload(id); }
+    if (changed.length) searchDevice();
+  } else { drawDevice(); if ($('q').value.trim()) searchDevice(); }
+  // Folders left open last time are read again.
+  devOpen.forEach(askList);
+  // A document that was waiting for folder access can open now.
+  if (cur && isLocal(cur.id) && !cur.doc && !cur.loading) select(cur);
+}
+// The contents of a device file, from this visit or from the copy kept earlier.
 async function deviceData(id) {
-  await folderReady;
-  const h = handles.get(id); if (!h) return null;
-  try { return new Uint8Array(await (await h.getFile()).arrayBuffer()); } catch (e) { return null; }
+  const f = device.hub && !picked.has(id) && device.files.find(f => f.id === id && !f.loose);
+  // Ask the Hub for this file's folder. Wait longer when there is no kept copy.
+  if (f) {
+    const tries = await store('dev_' + id) ? 15 : 80;
+    // Say what is needed now, not after the wait.
+    if (!hubLive && tries === 80) askHub('access');
+    if (!hubLive && tries === 80 && cur && cur.id === id) say('Waiting for Aviation Hub to read this folder…');
+    for (let i = 0; i < tries && !picked.has(id); i++) { askList(f.path); await new Promise(ok => setTimeout(ok, 100)); }
+  }
+  const read = async file => {
+    try { return file ? new Uint8Array(await file.arrayBuffer()) : null; } catch (e) { return null; }
+  };
+  const data = await read(picked.get(id)) || await read(await store('dev_' + id));
+  if (data) return data;
+  const old = await store('pdf_' + id); return old ? old.data : null;
 }
 // Hand a PDF to the device as a file, without opening Drive.
 async function download(id, name) {
-  const copy = await store('pdf_' + id), meta = files.find(f => f.id === id);
+  const copy = await store('pdf_' + id), meta = byId.get(id);
   let data = isLocal(id) ? await deviceData(id) : (copy && (!meta || copy.stamp === meta.modified) ? copy.data : null);
   if (!data) {
     if (isLocal(id)) throw new Error('Choose the folder again from the Device section.');
     say('Downloading ' + name + '…');
     data = await fetchPdf(id, true).catch(e => { if (copy) return copy.data; throw e; });
   }
-  const url = URL.createObjectURL(new Blob([Uint8Array.from(atob(data), c => c.charCodeAt(0))], { type: 'application/pdf' }));
+  const url = URL.createObjectURL(new Blob([bytesOf(data)], { type: 'application/pdf' }));
   const file = name.replace(/\.(pdf|docx?|pptx?)$/i, '').replace(/[\\/:*?"<>|]/g, '-') + '.pdf';
   const link = text => {
     const a = document.createElement('a'); a.href = url; a.download = file; a.target = '_self'; a.textContent = text; return a;
@@ -660,7 +958,7 @@ async function download(id, name) {
 }
 function inFolder(i) {
   if (off.has(folders[i].id)) return [];
-  return folders[i].files.filter(f => f.pdf).concat(...folders[i].kids.map(inFolder));
+  return folders[i].files.filter(f => f.pdf && !off.has(f.id)).concat(...folders[i].kids.map(inFolder));
 }
 let folderQueue = Promise.resolve();
 function folderOffline(i) {
@@ -718,6 +1016,7 @@ function useIndex(json) {
   const all = x.files.map(([id, name, folder, pdf, modified, size]) => ({ id, name, folder, kind: pdf, pdf: pdf > 0, modified, size }));
   // Only files the built-in viewer can show.
   files = all.filter(f => f.pdf && fits(f));
+  byId = new Map(files.map(f => [f.id, f]));
   kinds = new Map(files.map(f => [f.id, f.kind]));
   const visible = new Set(files.map(f => f.id)), hidden = new Set(all.filter(f => !visible.has(f.id)).map(f => f.id));
   tabs = tabs.filter(t => !hidden.has(t.id));
@@ -727,44 +1026,110 @@ function useIndex(json) {
   $('refresh').title = 'Read the folder again';
 }
 // Redraw the folder tree without losing your place in it.
-function redrawTree() { level($('tree'), 0); $('tree').scrollTop = scrolls.tree || 0; }
+function redrawTree() {
+  if (paintTree($('tree'), box => level(box, 0))) $('tree').scrollTop = scrolls.tree || 0;
+  badges();
+}
+// Row menu: the ⋮ button on hover with a mouse, press and hold on a touch screen.
+let popup = null;
+function closePopup() { if (popup) popup.remove(); popup = null; }
+function openPopup(x, y, items) {
+  closePopup();
+  popup = el('div', document.body); popup.id = 'rowMenu'; popup.setAttribute('role', 'menu');
+  items().forEach(([label, fn]) => {
+    const b = el('button', popup, '', label); b.setAttribute('role', 'menuitem');
+    b.onclick = () => { closePopup(); fn(); };
+  });
+  popup.style.left = Math.max(8, Math.min(x, innerWidth - popup.offsetWidth - 8)) + 'px';
+  popup.style.top = Math.max(8, y + popup.offsetHeight + 16 > innerHeight ? y - popup.offsetHeight - 12 : y + 12) + 'px';
+}
+function rowMenu(row, name, items) {
+  const dots = el('button', row, 'dots', '⋮'); dots.setAttribute('aria-label', 'Actions for ' + name); dots.setAttribute('aria-haspopup', 'menu');
+  dots.onclick = () => { const r = dots.getBoundingClientRect(); openPopup(r.left, r.bottom - 8, items); };
+  row.classList.add('hold');
+  let timer = 0, held = false, x = 0, y = 0;
+  const stop = () => clearTimeout(timer);
+  row.addEventListener('pointerdown', e => {
+    held = false; stop(); x = e.clientX; y = e.clientY;
+
+    if (e.pointerType !== 'mouse') timer = setTimeout(() => { held = true; openPopup(x, y, items); }, 500);
+  });
+  row.addEventListener('pointermove', e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => row.addEventListener(t, stop));
+  // Letting go after a long press must not also open the file or folder.
+  row.addEventListener('click', e => { if (held) { held = false; e.preventDefault(); e.stopPropagation(); } }, true);
+  row.addEventListener('contextmenu', e => {
+    e.preventDefault(); stop();
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') held = true;
+    openPopup(e.clientX, e.clientY, items);
+  });
+}
+document.addEventListener('pointerdown', e => { if (!e.target.closest('#rowMenu')) closePopup(); }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePopup(); });
+document.addEventListener('scroll', closePopup, true);
+function redrawLists() {
+  const on = document.querySelector('.panel:not([hidden])').id;
+  redrawTree(); drawDevice();
+  if ($('q').value.trim()) { search(); panel(on); }
+}
+const excludeLabel = out => out ? 'Include in search' : 'Exclude from search';
+function toggleDrive(id) {
+  off.has(id) ? off.delete(id) : off.add(id);
+  openDirs.delete(id); cacheState(); queue('setExcluded', [...off]); redrawLists();
+}
+// A download message would sit behind the sidebar on a phone, so close it first.
+const showMessage = () => { if (narrow.matches) sidebar(false, true); };
+function saveOne(f) {
+  showMessage(); download(f.id, f.name).catch(e => say(e.message));
+}
+// Exclusions for device files stay on this device.
+const devOff = new Set(load('devOff', []));
+
+const devKey = path => device.name + '/' + path;
+const devSkipped = f => devOff.has(f.id) || (!f.loose && f.path.split('/').some((p, i, a) => p && devOff.has(devKey(a.slice(0, i + 1).join('/')))));
+function toggleDevice(key) {
+  devOff.has(key) ? devOff.delete(key) : devOff.add(key);
+  keepLocal('devOff', [...devOff]); redrawLists();
+}
+function deviceMenu(row, f) {
+  if (devOff.has(f.id)) row.classList.add('off');
+  rowMenu(row, f.name, () => [[excludeLabel(devOff.has(f.id)), () => toggleDevice(f.id)],
+    ...(f.loose ? [['Remove from this app', () => setDevice(device.name, device.files.filter(o => o.id !== f.id))]] : [])]);
+}
 function fileRow(parent, f, path) {
-  const b = fileButton(parent, f.id, f.pdf, f.name, TYPES[f.kind] + (path ? ' in ' + pathOf(f.folder) : ''), () => openDoc(f));
+  const row = el('div', parent, 'row' + (off.has(f.id) ? ' off' : ''));
+  rowFile(row, f, path);
+  rowMenu(row, f.name, () => [['Download', () => saveOne(f)], [excludeLabel(off.has(f.id)), () => toggleDrive(f.id)]]);
+}
+function rowFile(parent, f, path) {
+  const b = fileButton(parent, f.id, f.pdf, f.name, joined(TYPES[f.kind] + (path && f.folder ? ' in ' + pathOf(f.folder) : ''), dated(f.modified)), () => openDoc(f));
   if (f.pdf) badge(b, 'file', f.id);
 }
 const hasFiles = i => folders[i].files.length > 0 || folders[i].kids.some(hasFiles);
 function level(parent, index) {
   parent.textContent = '';
   const here = folders[index];
-  here.kids.filter(hasFiles).map(i => Object.assign({ i }, folders[i])).sort(byName).forEach(d => {
+  here.kids.filter(hasFiles).map(i => Object.assign({ i }, folders[i])).sort((a, b) => orderNames(a.name, b.name)).forEach(d => {
     const row = el('div', parent, 'row tree-row' + (off.has(d.id) ? ' off' : ''));
-    const box = el('input', row); box.type = 'checkbox'; box.checked = !off.has(d.id); box.title = 'Include this folder';
     const kids = el('div', parent, 'kids'); kids.hidden = true;
     const name = button(row, d.name, '', () => {
-      if (off.has(d.id)) return say('Tick the folder to include it.');
+      if (off.has(d.id)) return say('This folder is excluded. Open its menu to include it.');
       kids.hidden = !kids.hidden;
       name.classList.toggle('open', !kids.hidden); name.setAttribute('aria-expanded', !kids.hidden);
       kids.hidden ? openDirs.delete(d.id) : openDirs.add(d.id);
-      if (!kids.hidden) level(kids, d.i);
+      if (!kids.hidden) { level(kids, d.i); badges(); }
     });
     el('span', row).dataset.folder = d.i;
     name.classList.add('dir'); icon(name, 'folder'); icon(name, 'chev');
-    const save = el('button', row); save.title = 'Save folder for offline'; save.setAttribute('aria-label', save.title); icon(save, 'saved');
-    save.onclick = () => folderOffline(d.i);
+    rowMenu(row, d.name, () => [
+      ...(off.has(d.id) ? [] : [['Download or save offline…', () => { showMessage(); folderOffline(d.i); }]]),
+      [excludeLabel(off.has(d.id)), () => toggleDrive(d.id)]]);
     if (openDirs.has(d.id) && !off.has(d.id)) {
       kids.hidden = false; name.classList.add('open'); name.setAttribute('aria-expanded', true); level(kids, d.i);
     }
-    box.onchange = () => {
-      box.checked ? off.delete(d.id) : off.add(d.id);
-      row.classList.toggle('off', !box.checked);
-      badges();
-      if (!box.checked) { kids.hidden = true; name.classList.remove('open'); openDirs.delete(d.id); }
-      cacheState(); queue('setExcluded', [...off]);
-    };
   });
-  here.files.slice().sort(byName).forEach(f => fileRow(parent, f));
+  here.files.slice().sort(orderLibrary).forEach(f => fileRow(parent, f));
   if (!here.kids.some(hasFiles) && !here.files.length) el('div', parent, 'note', 'No viewable documents here.');
-  badges();
 }
 let bm = [], bmFolders = [];
 const openFolders = new Set(load('view', {}).marks || []);
@@ -804,7 +1169,7 @@ function deleteFolder(path) {
   if (moves.length) queue('moveBookmarks', moves);
 }
 function markLevel(box, path) {
-  const filtering = filterWords().length > 0, hit = x => passes(x.label + ' ' + x.name + ' ' + (x.folder || ''));
+  const filtering = filterWords().length > 0, hit = x => passes(markText(x));
   bmFolders.filter(p => parentOf(p) === path && (!filtering || bm.some(x => (x.folder === p || String(x.folder).startsWith(p + '/')) && hit(x)))).forEach(p => {
     const row = el('div', box, 'row'), shut = !filtering && !openFolders.has(p);
     const name = button(row, leaf(p), '', () => { shut ? openFolders.add(p) : openFolders.delete(p); showMarks(bm); });
@@ -822,10 +1187,10 @@ function markLevel(box, path) {
   bm.filter(x => (bmFolders.includes(x.folder) ? x.folder : '') === path && hit(x))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.page - b.page || (a.y || 0) - (b.y || 0))
     .forEach(x => groups.has(x.id) ? groups.get(x.id).push(x) : groups.set(x.id, [x]));
-  groups.forEach((list, id) => {
+  [...groups].sort(([a, x], [b, y]) => order(infoOf(a, x[0].name), infoOf(b, y[0].name))).forEach(([id, list]) => {
     const group = el('div', box, 'group'), head = el('div', group, 'gname');
     head.dataset.doc = id; head.title = list[0].name;
-    el('span', head, '', list[0].name); badge(head, 'file', id);
+    el('span', head, '', list[0].name); el('small', head, '', dated(infoOf(id, list[0].name).modified)); head.prepend(head.lastChild); badge(head, 'file', id);
     list.forEach(x => bookmarkRow(group, x));
   });
 }
@@ -858,7 +1223,7 @@ function showMarks(m) {
   top.onclick = () => newFolder('', form);
   if (!m.length) el('div', root, 'note', 'Open a PDF and select ☆ to bookmark a page.');
   markLevel(root, '');
-  if (m.length && filterWords().length && !m.some(x => passes(x.label + ' ' + x.name + ' ' + (x.folder || '')))) noMatch(root, 'bookmarks');
+  if (m.length && filterWords().length && !m.some(x => passes(markText(x)))) noMatch(root, 'bookmarks');
   badges(); cacheState();
 }
 function cacheState() { keepLocal('state', { marks: bm, bmFolders, excluded: [...off] }); }
@@ -905,7 +1270,7 @@ function writeView() {
   if (!viewReady) return;
   const on = document.querySelector('#side button.on');
   keepLocal('view', { doc: cur && cur.id, panel: on && on.dataset.p, dirs: [...openDirs], marks: [...openFolders],
-    q: $('q').value, mode: $('mode').value, scrolls });
+    q: $('q').value, mode: $('mode').value, scrolls, devOpen: [...devOpen] });
 }
 function rememberView() { if (!viewTimer) viewTimer = setTimeout(writeView, 300); }
 // Reading position of each document: page, plus how far down and across it you are.
@@ -936,7 +1301,22 @@ function openDoc(f, spot) {
   if (!t) { t = { id: f.id, name: f.name, pdf: f.pdf, ...viewOf(places[f.id] || {}), ...spotOf(places[f.id] || {}) }; tabs.push(t); }
   if (spot) Object.assign(t, spotOf(spot));
   t.goal = null;
+  // Already on screen: move to the page without drawing the document again.
+  if (t === cur && t.doc && pages.length) return goTo(t);
   select(t);
+}
+async function goTo(t) {
+  const run = drawing;
+  say(''); $('markForm').textContent = '';
+  t.page = Math.min(Math.max(1, t.page), t.doc.numPages);
+  t.top = Math.min(Math.max(1, t.top), t.doc.numPages);
+  const own = (await t.doc.getPage(t.top)).getViewport({ scale: 1 }), d = pages[t.top - 1];
+  if (run !== drawing || cur !== t) return;
+  // Give the page its true height first, so the place on it is exact.
+  if (!isFlow(t.mode)) d.style.height = parseFloat(d.style.width) * own.height / own.width + 'px';
+  else if (!d.done) d.placed = false;
+  jump(t); remember();
+  if (t.goal) { const g = t.goal; t.goal = null; await showMatch(t, g.page, g.k); }
 }
 function select(t) {
   cur = t; document.body.classList.toggle('reading', !!t); drawTabs(); say(''); $('markForm').textContent = '';
@@ -948,23 +1328,44 @@ function select(t) {
   say((kinds.get(t.id) > 1 ? 'Converting ' : 'Loading ') + t.name + '…');
   if (t.loading) return;
   t.loading = true;
-  const meta = files.find(f => f.id === t.id), stamp = meta ? meta.modified : '';
+  const meta = byId.get(t.id), stamp = meta ? meta.modified : '';
   const show = async data => {
     try {
-      const bytes = typeof data === 'string' ? Uint8Array.from(atob(data), c => c.charCodeAt(0)) : data;
+      const bytes = bytesOf(data);
       t.doc = await pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise;
       if (cur === t) { say(''); draw(); }
     } catch (e) { say('Could not read this document.'); }
     t.loading = false;
   };
   if (isLocal(t.id)) return deviceData(t.id).then(data => {
-    if (data) return show(data);
-    t.loading = false; say('This file is not on this device. It may have been moved or renamed.');
+    if (data) { keepOpened(t.id); return show(data); }
+    t.loading = false; if (device.hub) askHub('access'); say(device.hub ? 'Could not read this file yet. If an “Allow access” button appears at the bottom, tap it, then open it again.' : 'This file has not been opened here before. Choose the folder (or add the file) again in the Device section.');
   });
   store('pdf_' + t.id).then(saved => {
     if (saved && (!stamp || saved.stamp === stamp)) return show(saved.data);
-    return fetchPdf(t.id, true).then(data => { keep(t, stamp, data); return show(data); }, async e => {
-      if (!saved) { t.loading = false; if (cur === t) say(e.message); return; }
+    let early = null;
+    const begin = load => { if (!early && tabs.includes(t) && !t.doc) early = openEarly(t, load); };
+    onStart.set(t.id, begin);
+    if (loads.has(t.id)) begin(loads.get(t.id));
+    return fetchPdf(t.id, true).then(async data => {
+      onStart.delete(t.id);
+      keep(t, stamp, data);
+      // Already on screen: nothing to open again.
+      if (early && await early.done) t.loading = false;
+      else if (tabs.includes(t)) await show(data);
+    }, async e => {
+      onStart.delete(t.id);
+      if (early) {
+        // The rest will not arrive, so close the half-loaded document.
+        clearPages(); early.task.destroy(); t.doc = null;
+        if (cur === t) { $('view').textContent = ''; $('float').hidden = true; }
+      }
+      if (!saved) {
+        t.loading = false;
+        // After the reader has finished complaining about the closed document.
+        if (cur === t) setTimeout(() => say(e.message), 100);
+        return;
+      }
       await show(saved.data); if (cur === t) say('Showing the older copy saved on this device.');
     });
   });
@@ -1140,11 +1541,26 @@ async function flowPage(t, n, box) {
     fig.onclick = () => fig.classList.toggle('big');
     return fig;
   };
-  const styleOf = l => {
+  const styleOf = i => {
     let name = '';
-    try { name = p.commonObjs.get(l.items[0].font).name || ''; } catch (e) {}
+    try { name = p.commonObjs.get(i.font).name || ''; } catch (e) {}
     return { bold: /bold|black|heavy/i.test(name), italic: /italic|oblique/i.test(name) };
   };
+  // A line as runs of text, so that only the words printed bold or italic are shown that way.
+  const runsOf = l => {
+    let at = l.x;
+    const runs = l.items.map((i, n) => {
+      const str = (n && i.x - at > l.h * .2 ? ' ' : '') + i.str; at = i.x + i.w;
+      return { str: str.replace(/\s+/g, ' '), ...styleOf(i) };
+    });
+    runs[0].str = runs[0].str.trimStart(); runs[runs.length - 1].str = runs[runs.length - 1].str.trimEnd();
+    return runs;
+  };
+  const write = (para, runs) => runs.forEach(r => {
+    let node = document.createTextNode(r.str);
+    for (const [on, tag] of [[r.italic, 'i'], [r.bold, 'b']]) if (on) { const e = document.createElement(tag); e.append(node); node = e; }
+    para.append(node);
+  });
   const right = Math.max(0, ...lines.map(l => l.end)), left = Math.min(width, ...lines.map(l => l.x));
   const sizes = lines.map(l => l.h).sort((a, b) => a - b), normal = sizes[sizes.length >> 1] || 10;
   const parts = document.createDocumentFragment();
@@ -1159,23 +1575,42 @@ async function flowPage(t, n, box) {
     const mid = l.y - l.h * .3;
     if (regions.some(r => mid >= r.top && mid <= r.bottom)) return;
     addPictures(l.top);
-    const st = styleOf(l);
+    const runs = runsOf(l);
+    const st = { first: runs[0].bold, last: runs[runs.length - 1].bold };
     st.row = tables.some(r => mid >= r.top && mid <= r.bottom);
-    const joins = prev && !st.row && !prev.st.row && l.y - prev.y < l.h * 1.7 && Math.abs(l.h - prev.h) < l.h * .1 && st.bold === prev.st.bold
+    const joins = prev && !st.row && !prev.st.row && l.y - prev.y < l.h * 1.7 && Math.abs(l.h - prev.h) < l.h * .1 && st.first === prev.st.last
       && prev.end > right - l.h * 5 && !STARTS.test(l.text);
-    if (joins) para.textContent += (/\w-$/.test(para.textContent) ? '' : ' ') + l.text;
-    else {
-      para = document.createElement('p'); para.textContent = l.text; parts.append(para);
+    if (joins) {
+      if (!/\w-$/.test(para.textContent)) para.append(' ');
+    } else {
+      para = document.createElement('p'); parts.append(para);
       para.style.fontSize = Math.min(1.5, Math.max(.85, l.h / normal)) + 'em';
-      if (st.bold) para.style.fontWeight = 600;
-      if (st.italic) para.style.fontStyle = 'italic';
       if (l.x > left + l.h * 2) para.className = 'in';
     }
+    write(para, runs);
     prev = Object.assign(l, { st });
   });
   addPictures(Infinity);
+  // Headings (bold from end to end) are not justified.
+  parts.querySelectorAll('p').forEach(e => { if ([...e.childNodes].every(c => c.nodeName === 'B' || !c.textContent.trim())) e.classList.add('head'); });
   canvas.width = canvas.height = 0;
   box.textContent = ''; box.append(parts); box.style.height = '';
+}
+// Recently reflowed pages are kept, so scrolling back or zooming does not work them out again.
+const flowKept = new WeakMap(), KEEP = 30;
+async function flowNodes(t, n) {
+  let kept = flowKept.get(t.doc); if (!kept) flowKept.set(t.doc, kept = new Map());
+  const mode = t.mode, key = mode + ':' + n;
+  let nodes = kept.get(key);
+  if (!nodes) {
+    const box = document.createElement('div');
+    await flowPage(t, n, box);
+    nodes = [...box.childNodes];
+    if (t.mode !== mode) return nodes;
+  }
+  kept.delete(key); kept.set(key, nodes);
+  if (kept.size > KEEP) kept.delete(kept.keys().next().value);
+  return nodes;
 }
 function drawFlow(t, run) {
   const v = $('view');
@@ -1192,12 +1627,12 @@ function drawFlow(t, run) {
     if (!d.near) { if (d.done) { d.style.height = d.offsetHeight + 'px'; d.textContent = ''; d.done = d.busy = false; } return; }
     if (d.busy || d.done) return;
     d.busy = true;
-    const box = document.createElement('div');
-    try { await flowPage(t, d.n, box); } catch (e) { box.textContent = 'Could not reflow this page.'; }
+    let nodes;
+    try { nodes = await flowNodes(t, d.n); } catch (e) { nodes = ['Could not reflow this page.']; }
     d.busy = false;
     if (run !== drawing || !d.near) return;
     const before = d.offsetHeight;
-    d.textContent = ''; d.append(...box.childNodes); d.style.height = ''; d.done = true;
+    d.textContent = ''; d.append(...nodes); d.style.height = ''; d.done = true;
     if (d.n < t.top) v.scrollTop += d.offsetHeight - before;
     else if (d.n === t.top && !d.placed) { d.placed = true; jump(t); }
   }), { root: v, rootMargin: '900px 0px' });
@@ -1478,7 +1913,7 @@ async function chapters() {
   })(outline, 0);
 }
 document.querySelectorAll('#side button[data-p]').forEach(b => {
-  icon(b, b.dataset.p === 'tree' ? 'device' : b.dataset.p);
+  icon(b, b.dataset.p);
   // Select the open section again to close the sidebar.
   b.onclick = () => {
     const shut = document.body.classList.contains('nosb');
@@ -1521,23 +1956,20 @@ try { hasTabs = JSON.parse(pref('tabs2') || '[]').length > 0; } catch (e) {}
 sidebar(narrow.matches ? !hasTabs : !pref('sbShut'), true);
 let run = 0, typing = 0, reading = Promise.resolve(), watchers = [];
 const texts = new Map();
-// Page text of a PDF, remembered until the file changes.
-const extracting = new Map();
-function pageTexts(f) {
-  if (!extracting.has(f.id)) extracting.set(f.id, extract(f).finally(() => extracting.delete(f.id)));
-  return extracting.get(f.id);
-}
-async function extract(f) {
+// Page text of a saved document, or null if it is not on this device.
+async function pageTexts(f) {
+  await savedReady.catch(() => {});
   let t = texts.get(f.id) || await store('txt_' + f.id);
   if (!t || t.stamp !== f.modified) {
-    const data = await deviceData(f.id); if (!data) return null;
-    const doc = await pdfjsLib.getDocument({ data, isEvalSupported: false }).promise;
+    let bytes = await fileBytes(f.id), stamp = f.modified;
+    if (!bytes) { const c = await store('pdf_' + f.id); if (!c) return t ? t.pages : null; bytes = bytesOf(c.data); stamp = c.stamp; }
+    const doc = await pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise;
     const pages = [];
     for (let n = 1; n <= doc.numPages; n++) {
       const items = (await (await doc.getPage(n)).getTextContent()).items;
       pages.push(items.map(x => x.str + (x.hasEOL ? ' ' : '')).join('').replace(/\s+/g, ' ').trimStart());
     }
-    doc.destroy(); t = { stamp: f.modified, pages }; await store('txt_' + f.id, t);
+    doc.destroy(); t = { stamp, pages }; await store('txt_' + f.id, t);
   }
   texts.set(f.id, t); return t.pages;
 }
@@ -1587,19 +2019,91 @@ async function fill(box, f, phrase, words, mine) {
     }
     const hits = findHits(pages, phrase, words);
     if (hits.length) { el('div', box, 'count', hits.length + (hits.length > 1 ? ' matches' : ' match')); showHits(box, f, hits, 0); }
-    else el('div', box, 'count', 'Matched by name only.');
+    else el('div', box, 'count', 'Matched by name. No exact text found.');
   } catch (e) { box.textContent = 'Could not read this document.'; }
+}
+// Device files in the search results. Their text is read on this device and kept for next time.
+let devBox = null, devRun = 0, devTyping = 0;
+async function deviceTexts(f) {
+  const stamp = f.modified || 0;
+  let t = texts.get(f.id) || await store('txt_' + f.id);
+  if (!t || t.stamp !== stamp) {
+    const data = await deviceData(f.id);
+    if (!data) return null;
+    const doc = await pdfjsLib.getDocument({ data: bytesOf(data), isEvalSupported: false }).promise;
+    const pages = [];
+    try {
+      for (let n = 1; n <= doc.numPages; n++) {
+        const items = (await (await doc.getPage(n)).getTextContent()).items;
+        pages.push(items.map(x => x.str + (x.hasEOL ? ' ' : '')).join('').replace(/\s+/g, ' ').trimStart());
+      }
+    } finally { doc.destroy(); }
+    t = { stamp, pages }; await store('txt_' + f.id, t);
+  }
+  texts.set(f.id, t); return t.pages;
+}
+function searchDevice() {
+  clearTimeout(devTyping);
+  const mine = ++devRun, box = devBox;
+
+  if (!box) return;
+  box.textContent = '';
+  const raw = $('q').value.trim(), phrase = raw.replace(/"/g, '').replace(/\s+/g, ' ').toLowerCase();
+  if (phrase.length < 2) return;
+  devTyping = setTimeout(async () => {
+    await savedReady.catch(() => {});
+    if (mine !== devRun || (!device.files.length && !device.hub)) return;
+    const words = filterWords(), inside = !!$('mode').value && !startsMode();
+    el('h3', box, 'group', 'On this device');
+    if (device.hub) hubFind(el('div', box));
+    const status = el('div', box, 'note'), list = el('div', box);
+    let found = 0, unopened = 0, unread = 0, blank = 0, done = 0;
+    const wanted = device.files.filter(f => !devSkipped(f)).sort(order);
+    for (const f of wanted) {
+      if (mine !== devRun) return;
+      const byHub = device.hub && !f.loose, name = f.name.toLowerCase(), named = !byHub && nameHit(f.name, f.path);
+      let pages = null;
+      if (inside && !opened.has(f.id)) unopened++;
+      else if (inside) {
+        status.textContent = 'Searching device files: ' + (++done) + ' of ' + wanted.length + '…';
+        pages = await deviceTexts(f).catch(() => null);
+        if (mine !== devRun) return;
+        if (!pages) unread++; else if (!pages.some(p => p.trim())) blank++;
+      }
+      const all = name + ' ' + (pages || []).join(' ').toLowerCase();
+      if (!named && !(pages && words.every(w => all.includes(w)))) continue;
+      const hits = pages ? findHits(pages, phrase, words) : [];
+      if (byHub && !hits.length) continue;
+      found++;
+      const doc = { id: f.id, name: f.name, pdf: true };
+      const row = el('div', list, 'row');
+      fileButton(row, f.id, true, f.name, joined(f.path, dated(f.modified)), () => openDoc(doc)); deviceMenu(row, f);
+      if (hits.length) {
+        const under = el('div', list, 'hits');
+        el('div', under, 'count', hits.length + (hits.length > 1 ? ' matches' : ' match'));
+        showHits(under, doc, hits, 0);
+      }
+
+      badges();
+    }
+    status.textContent = (found ? found + (found > 1 ? ' device files' : ' device file') + (device.hub ? ' listed below.' : '.') : device.hub ? '' : 'No matching device files.')
+      + (blank ? ' ' + blank + ' with no searchable text (likely scanned).' : '')
+      + (unopened ? ' ' + unopened + ' not opened yet, so text inside was not searched.' : '')
+      + (unread ? ' ' + unread + ' could not be read. Choose the folder again if words are missing.' : '');
+  }, 400);
 }
 function search() {
   clearTimeout(typing);
   const raw = $('q').value.trim(), phrase = raw.replace(/"/g, '').replace(/\s+/g, ' ').toLowerCase(), mine = ++run;
   watchers.forEach(w => w.disconnect()); watchers = [];
   const root = $('results'); root.textContent = '';
+  devBox = el('div', root); searchDevice();
   filterLists(); if (!onList()) panel('results'); if (document.body.classList.contains('nosb')) sidebar(true);
   if (phrase.length < 2) return el('div', root, 'note', 'Type at least 2 characters.');
-  const words = /^".+"$/.test(raw) ? [phrase] : phrase.split(' ');
-  const inside = !!$('mode').value, status = el('div', root, 'note'), list = el('div', root), end = el('div', root, 'end');
-  const found = files.filter(f => !skipped(f.folder) && words.every(w => (f.name + ' ' + pathOf(f.folder)).toLowerCase().includes(w)));
+  const words = filterWords();
+  el('h3', root, 'group lib', 'Files');
+  const inside = !!$('mode').value && !startsMode(), status = el('div', root, 'note'), list = el('div', root), end = el('div', root, 'end');
+  const found = files.filter(f => !skipped(f.folder) && !off.has(f.id) && nameHit(f.name, pathOf(f.folder))).sort(orderLibrary);
   let drawn = 0;
   const lazy = new IntersectionObserver(es => es.forEach(e => {
     if (!e.isIntersecting) return;
@@ -1618,29 +2122,33 @@ function search() {
     if (es[0].isIntersecting && drawn < found.length) { more(); scroller.unobserve(end); scroller.observe(end); }
   }, { root, rootMargin: '200px' });
   watchers = [lazy, scroller];
-  const count = () => status.textContent = found.length ? found.length + (found.length > 1 ? ' documents' : ' document') : 'No matches in ticked folders.';
+  const count = () => status.textContent = found.length ? found.length + (found.length > 1 ? ' documents' : ' document') : 'No matches. Excluded items are not searched.';
   more(); scroller.observe(end);
   if (!inside) return count();
   status.textContent = 'Searching inside all files…';
-  typing = setTimeout(() => server('searchInside', raw, ids => {
+  typing = setTimeout(() => server('searchInside', $('nmode').value === 'exact' ? '"' + phrase + '"' : raw, ids => {
     if (mine !== run) return;
     const set = new Set(ids), have = new Set(found.map(f => f.id));
-    found.push(...files.filter(f => set.has(f.id) && !have.has(f.id) && !skipped(f.folder)));
-    count(); if (drawn < 20) more();
+    found.push(...files.filter(f => set.has(f.id) && !have.has(f.id) && !skipped(f.folder) && !off.has(f.id)));
+    found.sort(orderLibrary); list.textContent = ''; drawn = 0; count(); more();
     scroller.unobserve(end); scroller.observe(end);
   }, () => { if (mine === run) status.textContent = 'Search inside files failed. Showing name matches.'; }), 500);
 }
-$('go').onclick = () => { if ($('q').value.trim()) search(); else $('q').focus(); };
-$('q').oninput = search;
+// Search starts when typing pauses, not on every key.
+let keyTimer = 0;
+const searchNow = () => { clearTimeout(keyTimer); search(); };
+$('go').onclick = () => { if ($('q').value.trim()) searchNow(); else $('q').focus(); };
+$('q').oninput = () => { clearTimeout(keyTimer); keyTimer = setTimeout(search, 200); };
 $('refresh').onclick = () => {
-  say('Reading the folder…'); $('refresh').disabled = true;
+  askHub('rescan');
+  say('Rebuilding the index…'); $('refresh').disabled = true;
   const done = () => $('refresh').disabled = false;
   server('refreshIndex', null, json => { done(); show(json); say('Folder updated'); updateSaved(); }, done);
 };
 $('offline').onclick = () => {
   const t = cur, s = state(t.id);
   if (s === 'ok') return drop(t.id).then(() => say('Removed from this device'));
-  const f = files.find(x => x.id === t.id), stamp = f ? f.modified : '';
+  const f = byId.get(t.id), stamp = f ? f.modified : '';
   fetchPdf(t.id, true).then(async data => {
     const ok = await keep(t, stamp, data);
     if (ok && s === 'old' && cur === t) { t.doc = null; select(t); }
@@ -1648,22 +2156,27 @@ $('offline').onclick = () => {
   }, e => say(e.message));
 };
 $('down').onclick = () => { const t = cur; download(t.id, t.name).catch(e => say(e.message)); };
-icon($('folder'), 'tree');
-$('folder').onclick = async () => {
-  if (!window.showDirectoryPicker) return say('This browser cannot keep a folder open. Use Chrome or Edge on a computer.');
-  let dir;
-  try { dir = await showDirectoryPicker({ id: 'library', mode: 'read' }); } catch (e) { if (e.name !== 'AbortError') say(e.message); return; }
-  [...tabs].forEach(closeTab); stampsNow.clear(); openDirs.clear();
-  if (scanning) await scanning.catch(() => {});
-  root = dir; await store('root', dir); say(''); loadIndex();
-};
-$('allow').onclick = async () => { if (await root.requestPermission({ mode: 'read' }) === 'granted') { say(''); loadIndex(); } };
 $('addFiles').onclick = () => $('pickFiles').click();
+$('devInside').onclick = () => panel('results');
+// Ctrl+A selects the text of the page you are reading, not the whole app.
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'a' || e.target.closest('input, textarea, [contenteditable]')) return;
+  e.preventDefault();
+  const d = cur && pages[cur.page - 1], text = d && (d.querySelector('.textLayer') || (d.classList.contains('flow') && d));
+  if (text) getSelection().selectAllChildren(text); else getSelection().removeAllRanges();
+});
+$('allow').onclick = async () => {
+  try {
+    if (!root) { root = await showDirectoryPicker({ id: 'library', mode: 'read' }); await rootStore(root); }
+    else if (await root.requestPermission({ mode: 'read' }) !== 'granted') return;
+  } catch (e) { if (e.name !== 'AbortError') say(e.message); return; }
+  say(''); loadIndex();
+};
 $('addFolder').onclick = () => $('pickFolder').click();
 $('pickFiles').onchange = e => addLocal(e.target, false);
 $('pickFolder').onchange = e => addLocal(e.target, true);
 if (!('webkitdirectory' in $('pickFolder'))) $('addFolder').hidden = true;
-$('q').onkeydown = e => { if (e.key === 'Enter') search(); };
+$('q').onkeydown = e => { if (e.key === 'Enter') searchNow(); };
 $('find').onkeydown = e => { if (e.key === 'Enter') find(e.shiftKey ? -1 : 1); };
 $('find').oninput = () => { if (cur && !$('find').value) { cur.word = ''; cur.hit = null; repaint(cur); say(''); } };
 const menu = open => { $('menu').hidden = !open; $('more').setAttribute('aria-expanded', open); };
@@ -1682,9 +2195,17 @@ $('in').onclick = () => zoomBy(1.25);
 $('out').onclick = () => zoomBy(.8);
 $('reset').onclick = () => setView(isFlow(cur.mode) ? cur.mode : 'width');
 document.querySelectorAll('[data-fit]').forEach(b => b.onclick = () => setView(b.dataset.fit));
+// Text alignment in all three reflow views. Justified unless you choose Normal.
+function setAlign(a) {
+  document.body.classList.toggle('ragged', a === 'left');
+  document.querySelectorAll('[data-align]').forEach(b => b.classList.toggle('on', b.dataset.align === a));
+  keepLocal('align', a);
+}
+document.querySelectorAll('[data-align]').forEach(b => b.onclick = () => setAlign(b.dataset.align));
+setAlign(load('align', 'justify'));
 document.querySelectorAll('[data-icon]').forEach(b => icon(b, b.dataset.icon));
 $('drive').onclick = () => window.open('https://drive.google.com/file/d/' + cur.id + '/view');
-$('close').onclick = () => closeTab(cur);
+$('close').onclick = $('shut').onclick = () => closeTab(cur);
 $('current').onclick = () => tabList($('tabs').hidden);
 $('mark').onclick = () => {
   if (!cur || !cur.doc) return say('Wait for the document to open, then bookmark.');
@@ -1712,7 +2233,7 @@ const note = t => { if (!shown) $('tree').textContent = t; };
 function show(json) {
   if (!json || json === shown) return;
   const first = !shown;
-  useIndex(json); shown = json;
+  useIndex(json); shown = json; store('index', json);
   if (first) resumeSearch();
 }
 function resumeSearch() {
@@ -1723,7 +2244,7 @@ function resumeSearch() {
 const timer = setInterval(() => {
   if (shown) return clearInterval(timer);
   waited += 5;
-  if (scanning) note('Reading your folder, ' + waited + ' seconds…');
+  note('Reading your folder, ' + waited + ' seconds…');
 }, 5000);
 // Show a new version of a document that is open.
 function reload(id) {
@@ -1735,7 +2256,7 @@ function reload(id) {
 // Replace saved copies of Drive files that have changed since they were saved.
 let updating = false;
 async function updateSaved() {
-  if (updating || !ready || !navigator.onLine) return;
+  if (updating || !ready) return;
   updating = true;
   try {
     await savedReady;
@@ -1747,18 +2268,20 @@ async function updateSaved() {
 }
 // Look for a newer index when you come back to the app, and every 10 minutes while it is on screen.
 function checkIndex() {
-  if (!ready || !root || document.visibilityState !== 'visible' || (window.frameElement && getComputedStyle(window.frameElement).visibility === 'hidden')) return;
-  call('getIndex').then(json => { show(json); updateSaved(); }, () => {});
+  if (!ready || document.visibilityState !== 'visible') return;
+  // The server answers with nothing when the index has not changed.
+  call('getIndex', builtAt(shown)).then(json => { show(json); updateSaved(); }, () => {});
 }
 document.addEventListener('visibilitychange', checkIndex);
 window.addEventListener('online', checkIndex);
-setInterval(checkIndex, 15000);
-addEventListener('focus', checkIndex);
+setInterval(checkIndex, 600000);
 function loadIndex() {
-  server('getIndex', null, json => { show(json); updateSaved(); }, e => note(e.message));
+  cachedIndex.catch(() => {}).then(() => server('getIndex', builtAt(shown), json => { show(json); updateSaved(); }, e => note(e.message)));
 }
 window.addEventListener('error', e => say('App error: ' + e.message));
 window.addEventListener('unhandledrejection', e => say('App error: ' + (e.reason && e.reason.message || e.reason)));
+const builtAt = json => (/^\{"built":"([^"]*)"/.exec(json) || [])[1] || '';
+const cachedIndex = store('index').then(json => { if (!shown) show(json); });
 const savedReady = store('saved').then(async x => {
   Object.assign(saved, x); Object.assign(stamps, await store('stamps'));
   // Copies saved before this change: read their version once.
@@ -1779,14 +2302,16 @@ try {
   (JSON.parse(localStorage.getItem('dev:tabs2')) || []).forEach(([id, name, pdf, page]) => pdf && tabs.push({ id, name, pdf, ...viewOf(places[id] || {}), ...spotOf(places[id] || { page }) }));
 } catch (e) {}
 drawTabs();
+labels();
 if (was.q) $('q').value = was.q;
 if (was.mode !== undefined) {
   $('mode').value = was.mode;
   document.querySelectorAll('#modes button').forEach(x => x.classList.toggle('on', x.dataset.m === was.mode));
 }
-if (['tree', 'results', 'marks'].includes(was.panel)) panel(was.panel);
+if (was.panel) panel(was.panel);
 // Reopen the document you were reading, from the copy on this device when there is one.
 savedReady.catch(() => {}).then(() => {
+  askHub('files');
   const t = !cur && tabs.find(t => t.id === was.doc);
   if (t) select(t);
   viewReady = true;
@@ -1796,8 +2321,10 @@ savedReady.catch(() => {}).then(() => {
 const kept = load('state', {});
 off = new Set(kept.excluded || []); bmFolders = kept.bmFolders || []; bm = kept.marks || []; replay(); showMarks(bm);
 call('start').then(s => {
+  const before = [...off].sort().join();
   off = new Set(s.excluded); bmFolders = s.bmFolders || []; bm = s.marks || []; replay(); showMarks(bm);
-  if (shown) redrawTree();
+  // Redraw only if the unticked folders really differ, so the tree does not rebuild on every start.
+  if (shown && [...off].sort().join() !== before) redrawTree();
 }, e => { say('Could not load bookmarks: ' + e.message); })
   // Waiting changes are sent only after this, so the reply above cannot undo them.
   .finally(() => { ready = true; pump(); loadIndex(); });
