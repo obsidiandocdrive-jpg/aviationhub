@@ -290,3 +290,47 @@ body:is([data-theme=dark],[data-theme=black]) #side .on{color:#8ab4f8}
 body:is([data-theme=dark],[data-theme=black]) #float{background:#3a3a3aee;border:1px solid #fff8}
 body:is([data-theme=dark],[data-theme=black]) #view :is(.an,.hl){opacity:.4}`;
 })();
+// ---- Reading progress: line under the toolbar, label and page slider above the zoom bar. ----
+(() => {
+  const view = document.getElementById('view'), float = document.getElementById('float'), main = view.parentNode;
+  document.head.appendChild(document.createElement('style')).textContent = `
+#total{display:inline!important;font-size:12px}
+#readLine{flex:none;height:3px;background:var(--line)}#readLine i{display:block;height:100%;width:0;background:#0b57d0}
+body:is([data-theme=dark],[data-theme=black]) #readLine i{background:#8ab4f8}
+#prog{position:absolute;left:50%;bottom:68px;transform:translateX(-50%);z-index:2;width:min(360px,calc(100% - 32px));padding:6px 14px;border-radius:18px;background:#1f2d38ee;color:#fff;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;opacity:.3;transition:opacity .3s}
+#prog input{display:block;width:100%;height:24px;margin:0;padding:0;border:0;background:none;accent-color:#8ab4f8;cursor:pointer;touch-action:none}
+@media(hover:hover){#prog:hover{opacity:1}}
+#prog.lit,#prog:has(:focus-visible){opacity:1}
+body:is([data-theme=dark],[data-theme=black]) #prog{background:#3a3a3aee;border:1px solid #fff8}
+body.reading #view{padding-bottom:130px}`;
+  const line = document.createElement('div'), fill = document.createElement('i');
+  line.id = 'readLine'; line.append(fill); view.before(line);
+  const box = document.createElement('div'), label = document.createElement('div'), slider = document.createElement('input');
+  box.id = 'prog'; slider.type = 'range'; slider.min = 1; slider.step = 1; slider.setAttribute('aria-label', 'Go to page');
+  box.append(label, slider); main.append(box);
+  let dragging = false, timer = 0, frame = 0;
+  function update() {
+    frame = 0;
+    const off = float.hidden || !cur || !cur.doc;
+    line.hidden = box.hidden = off;
+    if (off) return;
+    const room = view.scrollHeight - view.clientHeight;
+    const done = room > 0 ? Math.min(100, Math.max(0, Math.round(view.scrollTop / room * 100))) : 100;
+    const total = cur.doc.numPages, page = Math.min(cur.page || 1, total);
+    fill.style.width = done + '%';
+    label.textContent = 'Page ' + page + ' of ' + total + ' (' + done + '%)';
+    slider.max = total; if (!dragging) slider.value = page;
+  }
+  const soon = () => { if (!frame) frame = requestAnimationFrame(update); };
+  view.addEventListener('scroll', soon, { passive: true });
+  new MutationObserver(soon).observe(view, { childList: true, subtree: true });
+  new MutationObserver(soon).observe(float, { attributes: true, attributeFilter: ['hidden'] });
+  new ResizeObserver(soon).observe(view);
+  slider.oninput = () => { move(+slider.value); soon(); };
+  // Solid while touched, then faded again.
+  const rest = () => { dragging = false; clearTimeout(timer); timer = setTimeout(() => box.classList.remove('lit'), 2500); };
+  box.addEventListener('pointerdown', e => { dragging = true; clearTimeout(timer); if (e.pointerType !== 'mouse') box.classList.add('lit'); });
+  addEventListener('pointerup', () => { if (dragging) rest(); });
+  addEventListener('pointercancel', () => { if (dragging) rest(); });
+  soon();
+})();
