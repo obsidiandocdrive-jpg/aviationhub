@@ -34,9 +34,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #2f6fd6;outline-offset:-2
 svg{width:20px;height:20px;flex:none;fill:none;stroke:#7b8496;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 nav button[aria-current="true"] svg{stroke:#1f3864}
 footer{margin-top:auto;padding:8px 0;border-top:1px solid #e3e6eb;display:flex;flex-direction:column}
-#folder{display:flex;align-items:center;margin:2px 0 0 30px}
-#folder button{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border:0;border-radius:6px;background:none;color:inherit;font:500 13.5px system-ui,sans-serif;text-align:left;cursor:pointer;overflow-wrap:anywhere}
-#folder button:hover{background:#f0f3f8}
+#folder{display:flex;align-items:center}
 #pick{flex:1;min-width:0}
 #bar{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;max-width:calc(100vw - 110px)}
 #bar button{padding:10px 16px;border:0;border-radius:20px;background:#1f3864;color:#fff;font:500 14px system-ui,sans-serif;box-shadow:0 4px 14px #0f172a40;cursor:pointer}
@@ -50,11 +48,11 @@ footer{margin-top:auto;padding:8px 0;border-top:1px solid #e3e6eb;display:flex;f
 <aside id="side" hidden>
 <header><img src="hub-192.png" alt=""><h2>Aviation Hub</h2><button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
 <h3>Apps</h3><nav id="nav"></nav>
+<footer>
 <div id="folder">
-<button id="pick" title="Change device folder" hidden><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg><span id="pickText">Choose device folder</span></button>
+<button id="pick" hidden><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg><span id="pickText">Choose device folder</span></button>
 <button id="forget" title="Stop using this folder" aria-label="Stop using this folder" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
 </div>
-<footer>
 <a id="ext" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>Open in browser</a></footer>
 </aside>
 <script>
@@ -126,7 +124,7 @@ async function kv(mode, act) {
 }
 function label() {
   $('pick').hidden = !CAN; $('forget').hidden = !folder;
-  $('pickText').textContent = folder ? folder.name : 'Choose device folder';
+  $('pickText').textContent = folder ? 'Device folder: ' + folder.name : 'Choose device folder';
 }
 function prompt_(text) { $('allow').textContent = text || ''; $('allow').hidden = !text; }
 // Reads only the top folder and the folders opened in the library.
