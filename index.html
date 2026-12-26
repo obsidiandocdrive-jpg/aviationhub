@@ -483,5 +483,21 @@ if (was.panel === 'notes') openPanel();
 soon(); repaintSoon();
 })();
 </script>
+<style>
+#float,#float.idle,#float.idle:focus-within{opacity:.3}
+@media(hover:none){#float.idle:hover{opacity:.3}}
+@media(hover:hover){#float:hover,#float.idle:hover{opacity:1}}
+#float:has(:focus-visible),#float.lit.lit{opacity:1}
+</style>
+<script>
+(() => {
+  const bar = document.getElementById('float'); let timer = 0;
+  bar.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse') return;
+    bar.classList.add('lit'); clearTimeout(timer);
+    timer = setTimeout(() => bar.classList.remove('lit'), 2500);
+  });
+})();
+</script>
 </body>
 </html>
