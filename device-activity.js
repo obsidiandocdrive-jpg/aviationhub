@@ -17,7 +17,7 @@ document.head.appendChild(document.createElement('style')).textContent = `
 #activity{position:absolute;top:0;bottom:0;right:0;z-index:8;overflow:auto;background:var(--bg);color:var(--ink);padding:20px clamp(12px,3vw,32px)}
 #activity>div{max-width:1100px;margin:0 auto}
 #activity h2{margin:0;font-size:20px}#activity h3{margin:24px 0 8px;font-size:14px}
-.ahead{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ahead h2{margin-right:auto}
+.ahead{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#activity .ahead h2{margin-right:auto}.ahead button:disabled{opacity:.4;cursor:default}
 .asum{display:flex;flex-wrap:wrap;margin:14px 0;background:var(--panel);border:1px solid var(--line);border-radius:10px}
 .asum button{flex:1;min-width:110px;border:0;border-radius:0;border-bottom:3px solid transparent;background:none;text-align:left;padding:10px 14px;color:var(--mute)}
 .asum button b{display:block;font-size:22px;color:var(--ink);font-variant-numeric:tabular-nums}
@@ -162,6 +162,7 @@ function watch() {
   const box = $('jobs');
   [...box.children].forEach(node => {
     let p = lines.get(node);
+    if (!p && !node.textContent.trim()) return;   // nothing to report yet
     if (!p) { p = { at: Date.now(), node }; lines.set(node, p); procs.push(p); if (procs.length > 50) procs.shift(); }
     p.text = (node.querySelector('span') || node).textContent.trim();
   });
@@ -197,12 +198,14 @@ function draw_() {
   const head = el('div', inner, 'ahead'); el('h2', head, '', 'Activity');
   const tool = (pic, label, fn) => { const b = button_(head, '', fn); b.className = 'ib'; b.title = label; b.setAttribute('aria-label', label); icon(b, pic); };
   tool(paused ? 'a_play' : 'a_pause', paused ? 'Resume queue' : 'Pause queue', () => { paused = !paused; draw_(); pump_(); });
-  if (bad) button_(head, 'Retry all failed', () => retry(jobs.filter(j => j.status === 'failed')));
+  
+  tool('refresh', bad ? 'Retry all failed (' + bad + ')' : 'Retry all failed (nothing has failed)', () => retry(jobs.filter(j => j.status === 'failed')));
+  head.lastChild.disabled = !bad;
   tool('a_clear', 'Clear history', () => { jobs = jobs.filter(active); procs = procs.filter(p => !p.ended); save(); draw_(); });
   tool('close', 'Close', () => openPage(false));
   const sum = el('div', inner, 'asum');
   [['all', 'All transfers', jobs.length], ['active', 'In progress', n], ['failed', 'Failed', bad], ['done', 'Completed', count('done')]].forEach(([k, label, v]) => {
-    const b = button_(sum, label, () => { filter = k; draw_(); }); el('b', b, '', v); b.setAttribute('aria-pressed', filter === k);
+    const b = button_(sum, label, () => { filter = k; draw_(); }); el('b', b, '', String(v)); b.setAttribute('aria-pressed', filter === k);
   });
   el('h3', inner, '', 'Downloads and offline saves');
   const t = table(['File', 'Type', 'Status', 'Updated', '']);
