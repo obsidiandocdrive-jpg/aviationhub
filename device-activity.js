@@ -31,11 +31,13 @@ document.head.appendChild(document.createElement('style')).textContent = `
 .pill.running{background:#c2e7ff}.pill.retrying{background:#fff4c2}.pill.failed{background:#fadbdb}.pill.done{background:#dcf5e3}
 .aacts{display:flex;gap:6px;justify-content:flex-end}.aacts button{font-size:12px;padding:4px 10px}
 .anone{padding:18px 14px;color:var(--mute)}
+.ahead .ib{display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border-radius:50%}.ahead .ib .ic{color:var(--ink)}
 #side [data-p=activity]{position:relative}#side [data-p=activity].open{color:#0b57d0}#side [data-p=activity].open .ic{background:#0b57d0;color:#fff}
 #abadge{position:absolute;top:0;right:8px;min-width:18px;border-radius:9px;padding:0 5px;font:600 11px/18px system-ui;background:#0b57d0;color:#fff}
 #abadge.bad{background:#c62828}
 @media(max-width:760px){.arow{grid-template-columns:1fr auto}.arow .name{grid-column:1/-1}.arow.th{display:none}.aacts{grid-column:1/-1;justify-content:flex-start}}`;
 
+Object.assign(ICONS, { a_pause: 'M9 5v14M15 5v14', a_play: 'M7 5l12 7-12 7z', a_clear: 'M4 7h16M10 3h4M6 7l1 14h10l1-14M10 11v6M14 11v6' });
 // ---- Page and rail button ----
 const page = el('section', $('body')); page.id = 'activity'; page.hidden = true; page.setAttribute('aria-label', 'Activity');
 const inner = el('div', page);
@@ -160,7 +162,7 @@ function watch() {
   const box = $('jobs');
   [...box.children].forEach(node => {
     let p = lines.get(node);
-    if (!p) { p = { at: Date.now(), node }; lines.set(node, p); procs.unshift(p); procs.length = Math.min(procs.length, 50); }
+    if (!p) { p = { at: Date.now(), node }; lines.set(node, p); procs.push(p); if (procs.length > 50) procs.shift(); }
     p.text = (node.querySelector('span') || node).textContent.trim();
   });
   lines.forEach((p, node) => { if (node.parentNode !== box) { p.ended = Date.now(); lines.delete(node); } });
@@ -193,17 +195,18 @@ function draw_() {
   if (page.hidden) return;
   inner.textContent = '';
   const head = el('div', inner, 'ahead'); el('h2', head, '', 'Activity');
-  button_(head, paused ? 'Resume queue' : 'Pause queue', () => { paused = !paused; draw_(); pump_(); });
+  const tool = (pic, label, fn) => { const b = button_(head, '', fn); b.className = 'ib'; b.title = label; b.setAttribute('aria-label', label); icon(b, pic); };
+  tool(paused ? 'a_play' : 'a_pause', paused ? 'Resume queue' : 'Pause queue', () => { paused = !paused; draw_(); pump_(); });
   if (bad) button_(head, 'Retry all failed', () => retry(jobs.filter(j => j.status === 'failed')));
-  button_(head, 'Clear history', () => { jobs = jobs.filter(active); procs = procs.filter(p => !p.ended); save(); draw_(); });
-  button_(head, 'Close', () => openPage(false));
+  tool('a_clear', 'Clear history', () => { jobs = jobs.filter(active); procs = procs.filter(p => !p.ended); save(); draw_(); });
+  tool('close', 'Close', () => openPage(false));
   const sum = el('div', inner, 'asum');
   [['all', 'All transfers', jobs.length], ['active', 'In progress', n], ['failed', 'Failed', bad], ['done', 'Completed', count('done')]].forEach(([k, label, v]) => {
     const b = button_(sum, label, () => { filter = k; draw_(); }); el('b', b, '', v); b.setAttribute('aria-pressed', filter === k);
   });
   el('h3', inner, '', 'Downloads and offline saves');
   const t = table(['File', 'Type', 'Status', 'Updated', '']);
-  const shown = jobs.filter(j => filter === 'all' || (filter === 'active' ? active(j) : j.status === filter)).reverse();
+  const shown = jobs.filter(j => filter === 'all' || (filter === 'active' ? active(j) : j.status === filter));
   if (!shown.length) el('div', t, 'anone', 'Nothing here. Downloads and offline saves appear when you start them.');
   shown.forEach(j => {
     const r = el('div', t, 'arow'), name = el('div', r, 'name', j.file.name);
