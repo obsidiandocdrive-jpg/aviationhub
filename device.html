@@ -446,7 +446,7 @@ async function scanFolder() {
   return indexOfParts(parts);
 }
 async function getIndex(known) {
-  const json = await (scanning || (scanning = scanFolder().finally(() => { scanning = null; scannedAt = Date.now(); if (shown) redrawTree(); })));
+  const json = await (scanning || (scanning = scanFolder().finally(() => { scanning = null; scannedAt = Date.now(); if (shown) redrawTree(); setTimeout(syncPinned, 3000); })));
   return known === lastBuilt ? '' : json;
 }
 // Read the folders again after one is added, allowed or removed.
@@ -473,6 +473,19 @@ async function removeRoot(key) {
   await kv('readwrite', s => s.put(list.filter(r => r !== gone), 'roots'));
   await kv('readwrite', s => s.delete('list:' + key));
   await rescan();
+}
+// The file itself, or null without folder access.
+async function fileOf(id) {
+  if (id.indexOf('dir_') !== 0) return null;
+  try { return await (handles.get(id) || await handleFor(id)).getFile(); } catch (e) { return null; }
+}
+// Large saved copies are kept as files, and only the parts needed are read.
+const BIG = 25 * 1024 * 1024;
+const bytesFrom = async d => d instanceof Blob ? new Uint8Array(await d.arrayBuffer()) : d;
+function openPieces(blob) {
+  const range = new pdfjsLib.PDFDataRangeTransport(blob.size, null);
+  range.requestDataRange = (a, b) => blob.slice(a, b).arrayBuffer().then(x => range.onDataRange(a, new Uint8Array(x)));
+  return pdfjsLib.getDocument({ range, length: blob.size, rangeChunkSize: 262144, disableStream: true, disableAutoFetch: true, isEvalSupported: false }).promise;
 }
 async function handleFor(id) {
   const rest = id.slice(4), list = await readRoots();
@@ -753,7 +766,7 @@ function state(id) {
   if (busy.has(id)) return 'busy';
   if (!saved[id]) return '';
   const f = byId.get(id);
-  return f && f.modified && stamps[id] && f.modified !== stamps[id] ? 'old' : 'ok';
+  return f && f.modified && stamps[id] && f.modified > stamps[id] ? 'old' : 'ok';
 }
 function folderState(i) {
   if (!folders[i]) return '';   // the tree on screen is older than the list
@@ -901,6 +914,7 @@ const noMatch = (box, what) => el('div', box, 'note', 'No ' + what + ' match "' 
 function filterLists() { showMarks(bm); showSaved(); drawDevice(); }
 function showSaved() {
   const box = $('saved'); box.textContent = '';
+  setTimeout(storageNote, 0, box);
   const all = Object.keys(saved).filter(id => !isLocal(id)), ids = all.filter(id => passes(saved[id])).sort((a, b) => order(infoOf(a, saved[a]), infoOf(b, saved[b])));
   if (!all.length) el('div', box, 'note', 'PDFs you open or save are listed here.');
   else if (!ids.length) noMatch(box, 'saved files');
@@ -1145,11 +1159,11 @@ async function deviceData(id) {
 // Hand a PDF to the device as a file, without opening Drive.
 async function download(id, name) {
   const copy = await store('pdf_' + id), meta = byId.get(id);
-  let data = isLocal(id) ? await deviceData(id) : (copy && (!meta || copy.stamp === meta.modified) ? copy.data : null);
+  let data = isLocal(id) ? await deviceData(id) : (copy && (!meta || copy.stamp === meta.modified) ? await bytesFrom(copy.data) : null);
   if (!data) {
     if (isLocal(id)) throw new Error('Choose the folder again from the Explorer.');
     say('Downloading ' + name + '…');
-    data = await fetchPdf(id, true).catch(e => { if (copy) return copy.data; throw e; });
+    data = await fetchPdf(id, true).catch(e => { if (copy) return bytesFrom(copy.data); throw e; });
   }
   const url = URL.createObjectURL(new Blob([bytesOf(data)], { type: 'application/pdf' }));
   const file = name.replace(/\.(pdf|docx?|pptx?)$/i, '').replace(/[\\/:*?"<>|]/g, '-') + '.pdf';
@@ -1331,6 +1345,7 @@ function level(parent, index) {
     name.classList.add('dir'); icon(name, 'folder'); icon(name, 'chev');
     rowMenu(row, d.name, () => [
       ...(off.has(d.id) ? [] : [['Download or save offline…', () => { showMessage(); folderOffline(d.i); }]]),
+      [pinned.has(d.id) ? 'Stop keeping offline' : 'Keep offline', () => togglePin(d.id)],
       [excludeLabel(off.has(d.id)), () => toggleDrive(d.id)],
       ...(d.id.indexOf('r:') === 0 ? [['Remove folder from Explorer', () => removeRoot(d.id.slice(2))]] : [])]);
     if (openDirs.has(d.id) && !off.has(d.id)) {
@@ -1370,7 +1385,7 @@ async function printBytes(f) {
     if (file) return new Uint8Array(await file.arrayBuffer());
   } catch (e) {}
   const direct = await fileBytes(f.id); if (direct) return direct;
-  const copy = await store('pdf_' + f.id); return copy ? bytesOf(copy.data) : null;
+  const copy = await store('pdf_' + f.id); return copy ? bytesOf(await bytesFrom(copy.data)) : null;
 }
 // Name, size and contents fingerprint of a PDF, as kept inside its bookmarks.
 async function fingerprint(f) {
@@ -1640,12 +1655,12 @@ function select(t) {
   say((kinds.get(t.id) > 1 ? 'Converting ' : 'Loading ') + t.name + '…');
   if (t.loading) return;
   t.loading = true;
-  const meta = byId.get(t.id), stamp = meta ? meta.modified : '';
+  const meta = byId.get(t.id);
+  let stamp = meta ? meta.modified : '';
   const show = async data => {
     try {
-      const bytes = bytesOf(data);
       await workerReady;
-      t.doc = await pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise;
+      t.doc = data instanceof Blob ? await openPieces(data) : await pdfjsLib.getDocument({ data: bytesOf(data), isEvalSupported: false }).promise;
       if (cur === t) { say(''); draw(); }
       indexSoon(t);
     } catch (e) { say('Could not read this document.'); }
@@ -1655,8 +1670,16 @@ function select(t) {
     if (data) { keepOpened(t.id); return show(data); }
     t.loading = false; if (device.hub) askHub('access'); say(device.hub ? 'Could not read this file yet. If an “Allow access” button appears at the bottom, tap it, then open it again.' : 'This file has not been opened here before. Choose the folder (or add the file) again in the Explorer.');
   });
-  store('pdf_' + t.id).then(saved => {
+  store('pdf_' + t.id).then(async saved => {
+    // A file replaced under the same name is noticed here.
+    const file = await fileOf(t.id);
+    if (file) { stamp = new Date(file.lastModified).toISOString(); if (meta) meta.modified = stamp; }
     if (saved && (!stamp || saved.stamp === stamp)) return show(saved.data);
+    if (file && file.size > BIG) {
+      // A copy that does not change if the original does.
+      const copy = await new Response(file.stream()).blob().catch(() => null);
+      if (copy) { keep(t, stamp, copy).then(ok => { if (!ok) say(t.name + ' could not be saved in the app.'); }); return show(copy); }
+    }
     let early = null;
     const begin = load => { if (!early && tabs.includes(t) && !t.doc) early = openEarly(t, load); };
     onStart.set(t.id, begin);
@@ -2277,7 +2300,38 @@ let hasTabs = false;
 try { hasTabs = JSON.parse(pref('tabs2') || '[]').length > 0; } catch (e) {}
 sidebar(narrow.matches ? !hasTabs : !pref('sbShut'), true);
 let run = 0, typing = 0, reading = Promise.resolve(), watchers = [];
-const texts = new Map();
+// Only the text of recently searched PDFs stays in memory. The rest is read from storage.
+const texts = new class extends Map {
+  set(k, v) { this.delete(k); super.set(k, v); if (this.size > 40) this.delete(this.keys().next().value); return this; }
+}();
+// Folders marked "Keep offline": new and changed PDFs in them are saved automatically.
+const pinned = new Set(load('pinned', []));
+let pinning = false;
+async function syncPinned() {
+  if (pinning || !pinned.size) return;
+  pinning = true;
+  try {
+    await savedReady;
+    const work = [];
+    folders.forEach((f, i) => {
+      if (!pinned.has(f.id)) return;
+      const list = inFolder(i).filter(x => (!saved[x.id] || x.modified > stamps[x.id]) && !(lockedRoot(x.id)));
+      if (list.length) work.push([f.name, list]);
+    });
+    for (const [name, list] of work) await saveFolder(name, list);
+  } finally { pinning = false; }
+}
+function togglePin(id) {
+  pinned.has(id) ? pinned.delete(id) : pinned.add(id);
+  keepLocal('pinned', [...pinned]); syncPinned();
+}
+async function storageNote(box) {
+  try {
+    const { usage } = await navigator.storage.estimate(), safe = await navigator.storage.persisted();
+    box.querySelectorAll('.storage').forEach(x => x.remove());
+    el('div', box, 'note storage', 'App storage used: ' + Math.round(usage / 1048576) + ' MB.' + (safe ? '' : ' Chrome may clear saved copies if the device runs low on space.'));
+  } catch (e) {}
+}
 // Page text of a saved document, or null if it is not on this device.
 async function pageTexts(f) {
   await savedReady.catch(() => {});
@@ -2285,7 +2339,7 @@ async function pageTexts(f) {
   if (!t || t.stamp !== f.modified) {
     await workerReady;
     let bytes = await fileBytes(f.id), stamp = f.modified;
-    if (!bytes) { const c = await store('pdf_' + f.id); if (!c) return t ? t.pages : null; bytes = bytesOf(c.data); stamp = c.stamp; }
+    if (!bytes) { const c = await store('pdf_' + f.id); if (!c) return t ? t.pages : null; bytes = bytesOf(await bytesFrom(c.data)); stamp = c.stamp; }
     const doc = await pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise;
     const pages = [];
     for (let n = 1; n <= doc.numPages; n++) {
@@ -2562,6 +2616,7 @@ function show(json) {
   if (!json || json === shown) return;
   const first = !shown;
   useIndex(json); shown = json; store('index', json);
+  setTimeout(syncPinned, 3000);
   if (first) resumeSearch();
 }
 function resumeSearch() {
@@ -2588,7 +2643,7 @@ async function updateSaved() {
   updating = true;
   try {
     await savedReady;
-    for (const f of files.filter(f => saved[f.id] && f.modified && stamps[f.id] && f.modified !== stamps[f.id])) {
+    for (const f of files.filter(f => saved[f.id] && f.modified && stamps[f.id] && f.modified > stamps[f.id])) {
       const data = await fetchPdf(f.id).catch(() => null);
       if (data && saved[f.id] && await keep(f, f.modified, data)) { reload(f.id); say('Updated: ' + f.name); }
     }
