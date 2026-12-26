@@ -253,7 +253,7 @@ const via = typeof remote === 'function' ? 'remote' : 'call';   // Device Explor
 const sendBefore = window[via];
 window[via] = (name, arg, ...rest) => {
   if (name !== 'saveNotes') return sendBefore(name, arg, ...rest);
-  const line = el('div', $('jobs'), '', 'Saving highlights and comments: ' + arg.n);
+  const line = el('div', $('jobs'), '', 'Saving highlights and comments: ' + (arg.n === '_folders' ? 'folder list' : arg.n));
   return sendBefore(name, arg, ...rest)
     .catch(e => { line.dataset.failed = '1'; throw e; })
     .finally(() => line.remove());
