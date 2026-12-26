@@ -151,10 +151,15 @@ const order = (a, b) => (a.path + '/' + a.file.name).localeCompare(b.path + '/' 
 addEventListener('message', e => {
   const path = e.data && e.data.hubList;
   if (typeof path !== 'string' || !askers.has(e.source) || e.origin !== askers.get(e.source)) return;
-  wanted.add(path);
+  wanted.add(path); needAccess();
   if (cache.has(path)) publish(true); else asked.add(path);   // already read: send now
   scan();
 });
+// Shows the Allow button only if the folder is needed and Chrome no longer allows reading it.
+async function needAccess() {
+  await ready;
+  if (folder && await folder.queryPermission({ mode: 'read' }) !== 'granted') prompt_('Allow access to ' + folder.name);
+}
 // One scan at a time.
 function scan() { return scanLine = scanLine.then(readWanted, readWanted); }
 // The whole tree is read in the background, a few folders at a time.
@@ -185,7 +190,7 @@ async function readFolder(dir, path) {
 }
 async function readWanted() {
   const dir = folder; if (!dir) return;
-  if (await dir.queryPermission({ mode: 'read' }) !== 'granted') return prompt_('Allow access to ' + dir.name);
+  if (await dir.queryPermission({ mode: 'read' }) !== 'granted') return;   // ask only when a file is needed: see needAccess
   if (lastDir && !(await lastDir.isSameEntry(dir))) { wanted = new Set(['']); cache.clear(); files = null; signature = ''; }
   lastDir = dir;
   // Unread folders come first. After that, the ones read longest ago are checked for changes.
@@ -266,6 +271,7 @@ addEventListener('message', async e => {
   if (!e.origin.endsWith('.googleusercontent.com') || !e.data) return;
   if (e.data.hub === 'key') hubKey(e.data.v);
   if (e.data.hub === 'swipe') hubSwipe(e.data.v);
+  if (e.data.hub === 'access' && fromLibrary(e.source)) needAccess();
   if (CAN && (e.data.hub === 'files' || e.data.hub === 'rescan') && fromLibrary(e.source)) {
     askers.set(e.source, e.origin);
     await ready;
