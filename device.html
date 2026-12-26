@@ -808,6 +808,7 @@ const isLocal = id => id.indexOf('local_') === 0;
 // The top search box also narrows the Bookmarks, Saved and Device lists.
 // "Starts with" looks at file names only, from the very first character.
 const startsMode = () => $('nmode').value === 'starts';
+let inText = new Set();   // documents whose text matches the search box
 function filterWords() {
   const raw = $('q').value.trim(), phrase = raw.replace(/"/g, '').replace(/\s+/g, ' ').toLowerCase();
   return phrase.length < 2 ? [] : $('nmode').value === 'exact' || startsMode() || /^".+"$/.test(raw) ? [phrase] : phrase.split(' ');
@@ -854,7 +855,35 @@ function labels() {
   [['modeBtn', mode], ['sortBtn', sort]].forEach(([id, t]) => { $(id).title = t; $(id).setAttribute('aria-label', t); });
 }
 function resort() { keepLocal('sortBy', sortBy); keepLocal('sortDesc', sortDesc); labels(); redrawLists(); showSaved(); showMarks(bm); }
-$('modeBtn').onclick = () => choose($('modeBtn'), [[MODES, $('nmode').value, v => { $('nmode').value = v; $('nmode').onchange(); labels(); }]]);
+$('modeBtn').onclick = () => choose($('modeBtn'), [[MODES, $('nmode').value, v => { $('nmode').value = v; $('nmode').onchange(); labels(); }],
+  [[['', 'File names only'], ['1', 'Names and text inside']], $('mode').value, v => {
+    $('mode').value = v;
+    document.querySelectorAll('#modes button').forEach(x => x.classList.toggle('on', x.dataset.m === v));
+    rememberView(); if ($('q').value.trim()) search();
+  }]]);
+// While searching, folders stay and open to show their matches. openDirs is left alone,
+// so clearing the box puts the tree back as it was.
+function matchingTree(box) {
+  const hit = f => !off.has(f.id) && (nameHit(f.name, pathOf(f.folder)) || nameHit(pathOf(f.folder), '') || inText.has(f.id));
+  const walk = (parent, i) => {
+    let count = 0;
+    folders[i].kids.filter(k => !off.has(folders[k].id)).sort((a, b) => orderNames(folders[a].name, folders[b].name)).forEach(k => {
+      const row = el('div', parent, 'row tree-row'), kids = el('div', parent, 'kids');
+      const name = button(row, folders[k].name, '', () => {
+        kids.hidden = !kids.hidden;
+        name.classList.toggle('open', !kids.hidden); name.setAttribute('aria-expanded', !kids.hidden);
+      });
+      el('span', row).dataset.folder = k;
+      name.classList.add('dir', 'open'); name.setAttribute('aria-expanded', true); icon(name, 'folder'); icon(name, 'chev');
+      const found = walk(kids, k);
+      if (!found) { row.remove(); kids.remove(); }
+      count += found;
+    });
+    folders[i].files.filter(hit).sort(orderLibrary).forEach(f => { fileRow(parent, f); count++; });
+    return count;
+  };
+  return walk(box, 0);
+}
 $('sortBtn').onclick = () => choose($('sortBtn'), [[SORTS, sortBy, v => { sortBy = v; resort(); }],
   [[[false, 'Ascending'], [true, 'Descending']], sortDesc, v => { sortDesc = v; resort(); }]]);
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.tools2')) $('choose').hidden = true; });
@@ -911,11 +940,11 @@ const passes = text => filterWords().every(w => startsMode() ? text.toLowerCase(
 const markText = x => startsMode() ? x.name : x.label + ' ' + x.name + ' ' + (x.folder || '');
 const onList = () => ['marks', 'saved', 'device'].some(id => !$(id).hidden);
 const noMatch = (box, what) => el('div', box, 'note', 'No ' + what + ' match "' + $('q').value.trim() + '".');
-function filterLists() { showMarks(bm); showSaved(); drawDevice(); }
+function filterLists() { showMarks(bm); showSaved(); drawDevice(); if (folders.length) redrawTree(); }
 function showSaved() {
   const box = $('saved'); box.textContent = '';
   setTimeout(storageNote, 0, box);
-  const all = Object.keys(saved).filter(id => !isLocal(id)), ids = all.filter(id => passes(saved[id])).sort((a, b) => order(infoOf(a, saved[a]), infoOf(b, saved[b])));
+  const all = Object.keys(saved).filter(id => !isLocal(id)), ids = all.filter(id => passes(saved[id]) || inText.has(id)).sort((a, b) => order(infoOf(a, saved[a]), infoOf(b, saved[b])));
   if (!all.length) el('div', box, 'note', 'PDFs you open or save are listed here.');
   else if (!ids.length) noMatch(box, 'saved files');
   ids.forEach(id => {
@@ -1246,6 +1275,12 @@ function useIndex(json) {
 // Redraw the folder tree without losing your place in it.
 function redrawTree() {
   if (paintTree($('tree'), box => {
+    if (filterWords().length) {
+      const own = device.files.filter(f => !devSkipped(f) && nameHit(f.name, f.path)).sort(order);
+      own.forEach(f => deviceRow(box, f, f.path));
+      if (!matchingTree(box) && !own.length) noMatch(box, 'files');
+      return;
+    }
     level(box, 0);
     [...device.files].sort(order).forEach(x => deviceRow(box, x));
     if (!folders[0].kids.length && !device.files.length) el('div', box, 'note', 'Add a folder or PDF files with the icons above.');
@@ -2272,7 +2307,7 @@ document.querySelectorAll('#modes button').forEach(b => b.onclick = () => {
   document.querySelectorAll('#modes button').forEach(x => x.classList.toggle('on', x === b));
   search();
 });
-$('q').onfocus = () => { if (!onList()) panel('results'); if (document.body.classList.contains('nosb')) sidebar(true); };
+$('q').onfocus = () => { if (document.body.classList.contains('nosb')) sidebar(true); };
 const narrow = matchMedia('(max-width:760px)');
 const pref = (k, v) => { try { return v === undefined ? localStorage.getItem('dev:' + k) : localStorage.setItem('dev:' + k, v); } catch (e) {} };
 function sidebar(show, quiet) {
@@ -2476,7 +2511,7 @@ function search() {
   watchers.forEach(w => w.disconnect()); watchers = [];
   const root = $('results'); root.textContent = '';
   devBox = el('div', root); searchDevice();
-  filterLists(); if (!onList()) panel('results'); if (document.body.classList.contains('nosb')) sidebar(true);
+  inText = new Set(); filterLists(); if (document.body.classList.contains('nosb')) sidebar(true);
   if (phrase.length < 2) return el('div', root, 'note', 'Type at least 2 characters.');
   const words = filterWords();
   el('h3', root, 'group lib', 'Files');
@@ -2509,6 +2544,7 @@ function search() {
     const set = new Set(ids), have = new Set(found.map(f => f.id));
     found.push(...[...set].filter(id => saved[id] && !have.has(id)).map(savedFile).filter(f => !skipped(f.folder) && !off.has(f.id)));
     found.sort(orderLibrary); list.textContent = ''; drawn = 0; count(); more();
+    if (set.size) { inText = set; redrawTree(); showSaved(); }
     scroller.unobserve(end); scroller.observe(end);
   }, () => { if (mine === run) status.textContent = 'Search inside files failed. Showing name matches.'; }), 500);
 }
