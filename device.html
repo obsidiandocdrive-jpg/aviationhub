@@ -341,29 +341,39 @@ function uniqueKey(list, name) {
   while (list.some(r => r.key === key)) key = name + ' (' + ++n + ')';
   return key;
 }
-// Reads level by level and reports after each folder, so the tree can be shown while it grows.
-async function readTree(handle, step) {
+// Names first, several folders at a time, so the tree appears quickly. Dates and sizes follow.
+async function readTree(handle, step, old) {
+  const kept = new Map(old.list.map(f => [f[0], f]));
   const dirs = [], list = [], found = [], done = new Set(), queue = [[handle, '']];
-  for (let i = 0; i < queue.length; i++) {
-    const [dir, path] = queue[i];
-    try {
-      const all = [];
-      for await (const h of dir.values()) all.push(h);
-      all.sort((a, b) => a.name < b.name ? -1 : 1);
-      const pdfs = all.filter(h => h.kind === 'file' && /\.pdf$/i.test(h.name));
-      const got = await Promise.all(pdfs.map(h => h.getFile().catch(() => null)));
-      all.filter(h => h.kind === 'directory').forEach(h => {
-        dirs.push([path + h.name + '/', h.name, path]); queue.push([h, path + h.name + '/']);
-      });
-      got.forEach((file, n) => {
-        if (!file) return;
-        const name = pdfs[n].name;
-        list.push([path + name, name, path, new Date(file.lastModified).toISOString(), file.size]);
-        found.push([path + name, pdfs[n]]);
-      });
-      done.add(path);
-    } catch (e) { if (!path) throw e; }
-    await step({ dirs, list, found, done });
+  const now = { dirs, list, found, done };
+  async function names([dir, path]) {
+    const all = [];
+    try { for await (const h of dir.values()) all.push(h); }
+    catch (e) { if (!path) throw e; return; }
+    all.sort((a, b) => a.name < b.name ? -1 : 1);
+    for (const h of all) {
+      const full = path + h.name;
+      if (h.kind === 'directory') { dirs.push([full + '/', h.name, path]); queue.push([h, full + '/']); }
+      else if (/\.pdf$/i.test(h.name)) {
+        const was = kept.get(full);
+        list.push([full, h.name, path, was ? was[3] : '', was ? was[4] : 0]); found.push([full, h]);
+      }
+    }
+    done.add(path);
+  }
+  for (let next = 0; next < queue.length;) {
+    const batch = queue.slice(next, next + 6); next += batch.length;
+    await Promise.all(batch.map(names));
+    now.note = done.size + ' folders, ' + list.length + ' PDFs…';
+    await step(now);
+  }
+  for (let i = 0; i < found.length; i += 8) {
+    await Promise.all(found.slice(i, i + 8).map(async ([, h], k) => {
+      const file = await h.getFile().catch(() => null); if (!file) return;
+      list[i + k][3] = new Date(file.lastModified).toISOString(); list[i + k][4] = file.size;
+    }));
+    now.note = 'checking dates, ' + Math.min(i + 8, found.length) + ' of ' + found.length + '…';
+    await step(now);
   }
   return { dirs, list, found };
 }
@@ -404,18 +414,18 @@ async function scanFolder() {
   show(indexOfParts(parts));
   for (const part of open) {
     const { r, data: old } = part, save = data => kv('readwrite', s => s.put(data, 'list:' + r.key));
-    const line = old.list.length ? null : el('div', $('jobs'));
+    const line = el('div', $('jobs'), '', 'Reading ' + r.key + '…');
     let drawn = 0, stored = Date.now();
     const tree = await readTree(r.handle, async now => {
       now.found.forEach(([path, h]) => handles.set('dir_' + r.prefix + path, h));
       if (Date.now() - drawn < 1000) return;
       part.data = merged(now, old);
-      if (line) line.textContent = 'Reading ' + r.key + ': ' + now.list.length + ' PDFs so far…';
+      line.textContent = 'Reading ' + r.key + ': ' + now.note;
       show(indexOfParts(parts)); drawn = Date.now();
       // Kept as it goes, so closing the app does not lose the work.
       if (Date.now() - stored > 5000) { stored = Date.now(); await save(part.data); }
-    }).catch(() => null);
-    if (line) line.remove();
+    }, old).catch(e => { say('Could not finish reading ' + r.key + ': ' + e.message); return null; });
+    line.remove();
     if (tree) { part.data = { dirs: tree.dirs, list: tree.list }; await save(part.data); }
   }
   return indexOfParts(parts);
@@ -727,7 +737,7 @@ function state(id) {
   if (busy.has(id)) return 'busy';
   if (!saved[id]) return '';
   const f = byId.get(id);
-  return f && stamps[id] && f.modified !== stamps[id] ? 'old' : 'ok';
+  return f && f.modified && stamps[id] && f.modified !== stamps[id] ? 'old' : 'ok';
 }
 function folderState(i) {
   if (!folders[i]) return '';   // the tree on screen is older than the list
@@ -1291,7 +1301,7 @@ const hasFiles = i => folders[i].files.length > 0 || folders[i].kids.some(hasFil
 function level(parent, index) {
   parent.textContent = '';
   const here = folders[index];
-  here.kids.filter(i => !index || hasFiles(i)).map(i => Object.assign({ i }, folders[i])).sort((a, b) => orderNames(a.name, b.name)).forEach(d => {
+  here.kids.filter(i => !index || scanning || hasFiles(i)).map(i => Object.assign({ i }, folders[i])).sort((a, b) => orderNames(a.name, b.name)).forEach(d => {
     const row = el('div', parent, 'row tree-row' + (off.has(d.id) ? ' off' : ''));
     const kids = el('div', parent, 'kids'); kids.hidden = true;
     const name = button(row, d.name, '', () => {
@@ -2562,7 +2572,7 @@ async function updateSaved() {
   updating = true;
   try {
     await savedReady;
-    for (const f of files.filter(f => saved[f.id] && stamps[f.id] && f.modified !== stamps[f.id])) {
+    for (const f of files.filter(f => saved[f.id] && f.modified && stamps[f.id] && f.modified !== stamps[f.id])) {
       const data = await fetchPdf(f.id).catch(() => null);
       if (data && saved[f.id] && await keep(f, f.modified, data)) { reload(f.id); say('Updated: ' + f.name); }
     }
