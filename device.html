@@ -301,6 +301,9 @@ let tabs = [], cur = null, off = new Set(), drawing = 0;
 const say = t => $('msg').textContent = t || '';
 // PDF reading runs in a background worker so the screen stays responsive.
 pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+// Started from a fetched copy, which the Hub can supply without a connection.
+const workerReady = fetch(pdfjsLib.GlobalWorkerOptions.workerSrc).then(r => r.ok ? r.blob() : Promise.reject())
+  .then(b => { pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(b); }).catch(() => {});
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem('dev:' + k)) ?? d; } catch (e) { return d; } };
 const keepLocal = (k, v) => { try { localStorage.setItem('dev:' + k, JSON.stringify(v)); } catch (e) {} };
 // ---- The chosen folder stands in for Drive: same calls, answered on this device. ----
@@ -308,7 +311,7 @@ const keepLocal = (k, v) => { try { localStorage.setItem('dev:' + k, JSON.string
 ['data:marks', 'tabs2', 'state', 'places', 'view'].forEach(k => {
   try { const v = localStorage.getItem('dev:' + k); if (v) localStorage.setItem('dev:' + k, v.replace(/"local_(?!\d+_)/g, '"dir_')); } catch (e) {}
 });
-let roots = [], pending = [], scanning = null, lastBody = '', lastBuilt = '';
+let roots = [], pending = [], scanning = null, scannedAt = 0, lastBody = '', lastBuilt = '';
 const handles = new Map();
 const kv = (mode, act) => new Promise((ok, no) => {
   const r = indexedDB.open('device-files', 1);
@@ -338,54 +341,87 @@ function uniqueKey(list, name) {
   while (list.some(r => r.key === key)) key = name + ' (' + ++n + ')';
   return key;
 }
-async function readTree(handle) {
-  const dirs = [], list = [], found = [];
-  async function walk(dir, path) {
-    const all = [];
-    for await (const h of dir.values()) all.push(h);
-    all.sort((a, b) => a.name < b.name ? -1 : 1);
-    for (const h of all) {
-      if (h.kind === 'directory') {
-        dirs.push([path + h.name + '/', h.name, path]);
-        await walk(h, path + h.name + '/').catch(() => {});
-      } else if (/\.pdf$/i.test(h.name)) {
-        const file = await h.getFile().catch(() => null); if (!file) continue;
-        list.push([path + h.name, h.name, path, new Date(file.lastModified).toISOString(), file.size]);
-        found.push([path + h.name, h]);
-      }
-    }
+// Reads level by level and reports after each folder, so the tree can be shown while it grows.
+async function readTree(handle, step) {
+  const dirs = [], list = [], found = [], done = new Set(), queue = [[handle, '']];
+  for (let i = 0; i < queue.length; i++) {
+    const [dir, path] = queue[i];
+    try {
+      const all = [];
+      for await (const h of dir.values()) all.push(h);
+      all.sort((a, b) => a.name < b.name ? -1 : 1);
+      const pdfs = all.filter(h => h.kind === 'file' && /\.pdf$/i.test(h.name));
+      const got = await Promise.all(pdfs.map(h => h.getFile().catch(() => null)));
+      all.filter(h => h.kind === 'directory').forEach(h => {
+        dirs.push([path + h.name + '/', h.name, path]); queue.push([h, path + h.name + '/']);
+      });
+      got.forEach((file, n) => {
+        if (!file) return;
+        const name = pdfs[n].name;
+        list.push([path + name, name, path, new Date(file.lastModified).toISOString(), file.size]);
+        found.push([path + name, pdfs[n]]);
+      });
+      done.add(path);
+    } catch (e) { if (!path) throw e; }
+    await step({ dirs, list, found, done });
   }
-  await walk(handle, '');
   return { dirs, list, found };
+}
+// What has been read so far, plus last time's entries for folders not read yet.
+function merged(now, old) {
+  const known = new Set(['', ...now.dirs.map(d => d[0])]);
+  const dirs = now.dirs.concat(old.dirs.filter(([path, , parent]) => {
+    if (now.done.has(parent) || !known.has(parent) || known.has(path)) return false;
+    known.add(path); return true;
+  }));
+  return { dirs, list: now.list.concat(old.list.filter(f => !now.done.has(f[2]) && known.has(f[2]))) };
 }
 function askAccess() {
   $('allow').hidden = !pending.length;
   if (pending.length) $('allow').textContent = 'Allow access to ' + pending[0].key + (pending.length > 1 ? ' (' + pending.length + ' folders waiting)' : '');
 }
-async function scanFolder() {
-  roots = await readRoots();
-  const folders = [['d:', '', -1]], list = [], found = new Map(), locked = [];
-  for (const r of roots) {
-    let tree = null;
-    if (await r.handle.queryPermission({ mode: 'read' }) === 'granted') {
-      tree = await readTree(r.handle).catch(() => null);
-      if (tree) await kv('readwrite', s => s.put({ dirs: tree.dirs, list: tree.list }, 'list:' + r.key));
-    } else locked.push(r);
-    // Without access, show what was there last time.
-    const kept = tree || await kv('readonly', s => s.get('list:' + r.key)) || { dirs: [], list: [] };
+function indexOfParts(parts) {
+  const folders = [['d:', '', -1]], list = [];
+  for (const { r, data } of parts) {
     const at = new Map([['', folders.push(['r:' + r.key, r.key, 0]) - 1]]);
-    kept.dirs.forEach(([path, name, parent]) => at.set(path, folders.push(['d:' + r.prefix + path.slice(0, -1), name, at.get(parent)]) - 1));
-    kept.list.forEach(([path, name, parent, time, size]) => list.push(['dir_' + r.prefix + path, name, at.get(parent), 1, time, size]));
-    if (tree) tree.found.forEach(([path, h]) => found.set('dir_' + r.prefix + path, h));
+    data.dirs.forEach(([path, name, parent]) => at.set(path, folders.push(['d:' + r.prefix + path.slice(0, -1), name, at.get(parent)]) - 1));
+    data.list.forEach(([path, name, parent, time, size]) => list.push(['dir_' + r.prefix + path, name, at.get(parent), 1, time, size]));
   }
-  handles.clear(); found.forEach((h, id) => handles.set(id, h));
-  pending = locked; askAccess();
   const body = JSON.stringify({ folders, files: list }).slice(1);
   if (body !== lastBody) { lastBody = body; lastBuilt = new Date().toISOString(); }
   return '{"built":"' + lastBuilt + '",' + body;
 }
+async function scanFolder() {
+  roots = await readRoots();
+  const parts = [], open = [], locked = [];
+  for (const r of roots) {
+    const part = { r, data: await kv('readonly', s => s.get('list:' + r.key)) || { dirs: [], list: [] } };
+    parts.push(part);
+    if (await r.handle.queryPermission({ mode: 'read' }) === 'granted') open.push(part); else locked.push(r);
+  }
+  pending = locked; askAccess();
+  // Last time's list appears at once, before any folder is read.
+  show(indexOfParts(parts));
+  for (const part of open) {
+    const { r, data: old } = part, save = data => kv('readwrite', s => s.put(data, 'list:' + r.key));
+    const line = old.list.length ? null : el('div', $('jobs'));
+    let drawn = 0, stored = Date.now();
+    const tree = await readTree(r.handle, async now => {
+      now.found.forEach(([path, h]) => handles.set('dir_' + r.prefix + path, h));
+      if (Date.now() - drawn < 1000) return;
+      part.data = merged(now, old);
+      if (line) line.textContent = 'Reading ' + r.key + ': ' + now.list.length + ' PDFs so far…';
+      show(indexOfParts(parts)); drawn = Date.now();
+      // Kept as it goes, so closing the app does not lose the work.
+      if (Date.now() - stored > 5000) { stored = Date.now(); await save(part.data); }
+    }).catch(() => null);
+    if (line) line.remove();
+    if (tree) { part.data = { dirs: tree.dirs, list: tree.list }; await save(part.data); }
+  }
+  return indexOfParts(parts);
+}
 async function getIndex(known) {
-  const json = await (scanning || (scanning = scanFolder().finally(() => scanning = null)));
+  const json = await (scanning || (scanning = scanFolder().finally(() => { scanning = null; scannedAt = Date.now(); if (shown) redrawTree(); })));
   return known === lastBuilt ? '' : json;
 }
 // Read the folders again after one is added, allowed or removed.
@@ -401,7 +437,7 @@ async function addRoot() {
     const key = uniqueKey(list, handle.name);
     list.push({ key, prefix: '~' + key + '/', handle });
     await kv('readwrite', s => s.put(list, 'roots'));
-    say('Reading ' + key + '…'); await rescan();
+    openDirs.add('r:' + key); await rescan();
   } catch (e) { say(e.message); }
 }
 async function removeRoot(key) {
@@ -413,20 +449,32 @@ async function removeRoot(key) {
   await kv('readwrite', s => s.delete('list:' + key));
   await rescan();
 }
+async function handleFor(id) {
+  const rest = id.slice(4), list = await readRoots();
+  const r = list.find(r => r.prefix && rest.startsWith(r.prefix)) || list.find(r => r.prefix === '');
+  if (!r) return null;
+  const parts = rest.slice(r.prefix.length).split('/'), name = parts.pop();
+  let dir = r.handle;
+  for (const p of parts) dir = await dir.getDirectoryHandle(p);
+  const h = await dir.getFileHandle(name); handles.set(id, h); return h;
+}
 async function fileBytes(id) {
   if (id.indexOf('dir_') !== 0) return null;
-  if (!handles.has(id) && !handles.size) await getIndex().catch(() => {});
-  const h = handles.get(id); if (!h) return null;
+  const h = handles.get(id) || await handleFor(id).catch(() => null); if (!h) return null;
   try { return new Uint8Array(await (await h.getFile()).arrayBuffer()); } catch (e) { return null; }
 }
+// An opened PDF, even if its folder has since been removed from the tree.
+const savedFile = id => byId.get(id) || { id, name: saved[id], modified: stamps[id], kind: 1, pdf: true, folder: 0 };
 async function searchInside(raw) {
   const phrase = raw.replace(/"/g, '').replace(/\s+/g, ' ').toLowerCase();
   const words = /^".+"$/.test(raw) ? [phrase] : phrase.split(' ');
   const typed = $('q').value, hits = [], line = el('div', $('jobs')); let n = 0;
   try {
-    for (const f of [...files]) {
+    await savedReady.catch(() => {});
+    const openedOnes = Object.keys(saved).filter(id => !isLocal(id)).map(savedFile);
+    for (const f of openedOnes) {
       if ($('q').value !== typed) break;
-      line.textContent = 'Reading PDFs: ' + (++n) + ' of ' + files.length;
+      line.textContent = 'Searching opened PDFs: ' + (++n) + ' of ' + openedOnes.length;
       const pages = await pageTexts(f).catch(() => null); if (!pages) continue;
       const text = pages.join(' ').toLowerCase();
       if (words.every(w => text.includes(w))) hits.push(f.id);
@@ -1264,7 +1312,7 @@ function level(parent, index) {
     }
   });
   here.files.slice().sort(orderLibrary).forEach(f => fileRow(parent, f));
-  if (index && !here.kids.some(hasFiles) && !here.files.length) el('div', parent, 'note', 'No viewable documents here.');
+  if (index && !here.kids.some(hasFiles) && !here.files.length) el('div', parent, 'note', scanning ? 'Reading…' : pending.length ? 'Allow access to read this folder.' : 'No PDF files here.');
 }
 let bm = [], bmFolders = [];
 // ---- Bookmarks follow the PDF: the same name and size, or the same contents under another name. ----
@@ -1522,7 +1570,18 @@ const spotOf = s => ({ page: s.page || 1, top: s.top || s.page || 1, y: s.y || 0
 const FLOWS = ['all', 'clean', 'smart'];
 const isFlow = mode => FLOWS.includes(mode);
 const viewOf = s => ({ mode: s.mode === 'reflow' ? 'smart' : s.mode || 'width', scale: s.scale || 1 });
+// The folder still waiting for access that holds this file.
+function lockedRoot(id) {
+  if (id.indexOf('dir_') !== 0) return null;
+  const rest = id.slice(4), r = roots.find(r => r.prefix && rest.startsWith(r.prefix)) || roots.find(r => r.prefix === '');
+  return r && pending.find(p => p.key === r.key);
+}
 function openDoc(f, spot) {
+  const lock = !saved[f.id] && lockedRoot(f.id);
+  if (lock) return lock.handle.requestPermission({ mode: 'read' }).then(x => {
+    if (x !== 'granted') return say('Access is needed to open ' + f.name + ' the first time.');
+    pending = pending.filter(r => r !== lock); askAccess(); openDoc(f, spot); rescan();
+  }, e => say(e.message));
   if (narrow.matches || $('results').hidden) sidebar(false, true);
   let t = tabs.find(x => x.id === f.id);
   if (!t) { t = { id: f.id, name: f.name, pdf: f.pdf, ...viewOf(places[f.id] || {}), ...spotOf(places[f.id] || {}) }; tabs.push(t); }
@@ -1559,8 +1618,10 @@ function select(t) {
   const show = async data => {
     try {
       const bytes = bytesOf(data);
+      await workerReady;
       t.doc = await pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise;
       if (cur === t) { say(''); draw(); }
+      indexSoon(t);
     } catch (e) { say('Could not read this document.'); }
     t.loading = false;
   };
@@ -1576,7 +1637,7 @@ function select(t) {
     if (loads.has(t.id)) begin(loads.get(t.id));
     return fetchPdf(t.id, true).then(async data => {
       onStart.delete(t.id);
-      keep(t, stamp, data);
+      keep(t, stamp, data).then(ok => { if (!ok) say(t.name + ' could not be saved in the app. The device may be low on storage.'); });
       // Already on screen: nothing to open again.
       if (early && await early.done) t.loading = false;
       else if (tabs.includes(t)) await show(data);
@@ -1596,6 +1657,13 @@ function select(t) {
       await show(saved.data); if (cur === t) say('Showing the older copy saved on this device.');
     });
   });
+}
+// The text of an opened PDF is read in the background, so the first search is quick.
+function indexSoon(t) {
+  setTimeout(() => {
+    const f = isLocal(t.id) ? device.files.find(f => f.id === t.id) : byId.get(t.id);
+    if (f) reading = reading.then(() => isLocal(t.id) ? deviceTexts(f) : pageTexts(f)).catch(() => {});
+  }, 3000);
 }
 let pages = [], watcher = null;
 function clearPages() { drawing++; pages = []; if (watcher) watcher.disconnect(); $('view').onscroll = null; }
@@ -2189,6 +2257,7 @@ async function pageTexts(f) {
   await savedReady.catch(() => {});
   let t = texts.get(f.id) || await store('txt_' + f.id);
   if (!t || t.stamp !== f.modified) {
+    await workerReady;
     let bytes = await fileBytes(f.id), stamp = f.modified;
     if (!bytes) { const c = await store('pdf_' + f.id); if (!c) return t ? t.pages : null; bytes = bytesOf(c.data); stamp = c.stamp; }
     const doc = await pdfjsLib.getDocument({ data: bytes, isEvalSupported: false }).promise;
@@ -2256,6 +2325,7 @@ async function deviceTexts(f) {
   const stamp = f.modified || 0;
   let t = texts.get(f.id) || await store('txt_' + f.id);
   if (!t || t.stamp !== stamp) {
+    await workerReady;
     const data = await deviceData(f.id);
     if (!data) return null;
     const doc = await pdfjsLib.getDocument({ data: bytesOf(data), isEvalSupported: false }).promise;
@@ -2342,7 +2412,7 @@ function search() {
     const batch = found.slice(drawn, drawn + 20); drawn += batch.length;
     batch.forEach(f => {
       fileRow(list, f, true);
-      if (inside) { const box = el('div', list, 'hits'); box.file = f; box.textContent = '…'; lazy.observe(box); }
+      if (inside && saved[f.id]) { const box = el('div', list, 'hits'); box.file = f; box.textContent = '…'; lazy.observe(box); }
     });
     badges();
   };
@@ -2353,11 +2423,11 @@ function search() {
   const count = () => status.textContent = found.length ? found.length + (found.length > 1 ? ' documents' : ' document') : 'No matches. Excluded items are not searched.';
   more(); scroller.observe(end);
   if (!inside) return count();
-  status.textContent = 'Searching inside all files…';
+  status.textContent = 'Searching inside opened PDFs…';
   typing = setTimeout(() => server('searchInside', $('nmode').value === 'exact' ? '"' + phrase + '"' : raw, ids => {
     if (mine !== run) return;
     const set = new Set(ids), have = new Set(found.map(f => f.id));
-    found.push(...files.filter(f => set.has(f.id) && !have.has(f.id) && !skipped(f.folder) && !off.has(f.id)));
+    found.push(...[...set].filter(id => saved[id] && !have.has(id)).map(savedFile).filter(f => !skipped(f.folder) && !off.has(f.id)));
     found.sort(orderLibrary); list.textContent = ''; drawn = 0; count(); more();
     scroller.unobserve(end); scroller.observe(end);
   }, () => { if (mine === run) status.textContent = 'Search inside files failed. Showing name matches.'; }), 500);
@@ -2397,7 +2467,7 @@ $('allow').onclick = async () => {
   const r = pending[0]; if (!r) return;
   try { if (await r.handle.requestPermission({ mode: 'read' }) !== 'granted') return; }
   catch (e) { return say(e.message); }
-  say(''); rescan();
+  say(''); pending.shift(); askAccess(); rescan();
 };
 $('addRoot').onclick = addRoot;
 if (!window.showDirectoryPicker) $('addRoot').hidden = true;
@@ -2498,9 +2568,9 @@ async function updateSaved() {
     }
   } finally { updating = false; }
 }
-// Look for a newer index when you come back to the app, and every 10 minutes while it is on screen.
+// Read the folders again at most every 30 minutes. Refresh does it at once.
 function checkIndex() {
-  if (!ready || document.visibilityState !== 'visible') return;
+  if (!ready || document.visibilityState !== 'visible' || Date.now() - scannedAt < 1800000) return;
   // The server answers with nothing when the index has not changed.
   call('getIndex', builtAt(shown)).then(json => { show(json); updateSaved(); }, () => {});
 }
