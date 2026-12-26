@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0b1f5c">
+<title>Aviation Hub</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="hub-192.png">
+<style>
+html,body{margin:0;height:100%;font-family:system-ui,sans-serif}
+body{box-sizing:border-box;height:100dvh;background:#0b1f5c;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{position:relative;height:100%;background:#fff}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;-webkit-user-select:none;user-select:none}
+main p{margin:0;padding:24px}
+[hidden]{display:none!important}
+#menu{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));width:34px;height:34px;padding:0;display:grid;place-items:center;border:1px solid #d9dee7;border-radius:8px;background:#ffffffeb;box-shadow:0 1px 3px #0f172a1f;opacity:.6;z-index:3;cursor:pointer}
+#menu:hover,#menu:focus-visible{opacity:1;border-color:#1f3864}
+#menu svg{width:18px;height:18px;fill:#1f3864;stroke:none}
+#shade{position:fixed;inset:0;background:#0f172a33;z-index:4}
+aside{position:fixed;top:0;bottom:0;right:0;width:min(272px,84vw);box-sizing:border-box;display:flex;flex-direction:column;background:#fafbfc;color:#3d4a5c;border-left:1px solid #e3e6eb;box-shadow:-8px 0 24px #0f172a1a;z-index:5;padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom);overflow:auto;animation:in .18s ease-out}
+@keyframes in{from{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){aside{animation:none}}
+header{display:flex;align-items:center;gap:12px;padding:18px 6px 16px;border-bottom:1px solid #e3e6eb}
+header img{width:38px;height:38px;border-radius:8px}
+header h2{flex:1;margin:0;font-size:17px;font-weight:700;color:#1f3864}
+#close{display:grid;place-items:center;width:30px;height:30px;padding:0;border:0;border-radius:6px;background:none;cursor:pointer}
+h3{margin:18px 10px 8px;font-size:12px;font-weight:600;color:#7b8496}
+nav{display:flex;flex-direction:column;gap:2px}
+nav button,footer button,aside a{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 10px;border:0;border-left:3px solid transparent;border-radius:6px;background:none;color:inherit;font:500 14.5px system-ui,sans-serif;text-align:left;text-decoration:none;cursor:pointer;overflow-wrap:anywhere}
+nav button:hover,footer button:hover,aside a:hover,#close:hover{background:#f0f3f8}
+nav button[aria-current="true"],#pick[aria-current="true"]{background:#e8eef8;border-left-color:#1f3864;color:#1f3864;font-weight:600}
+button:focus-visible,a:focus-visible{outline:2px solid #2f6fd6;outline-offset:-2px}
+svg{width:20px;height:20px;flex:none;fill:none;stroke:#7b8496;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-current="true"] svg{stroke:#1f3864}
+footer{margin-top:auto;padding:8px 0;border-top:1px solid #e3e6eb;display:flex;flex-direction:column}
+#folder{display:flex;align-items:center}
+#pick{flex:1;min-width:0}
+#bar{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;max-width:calc(100vw - 110px)}
+#bar button{padding:10px 16px;border:0;border-radius:20px;background:#1f3864;color:#fff;font:500 14px system-ui,sans-serif;box-shadow:0 4px 14px #0f172a40;cursor:pointer}
+</style>
+</head>
+<body>
+<main id="main"><p id="msg">Loading your apps…</p></main>
+<div id="bar"><button id="allow" hidden></button></div>
+<button id="menu" aria-label="Switch app" title="Switch app"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button>
+<div id="shade" hidden></div>
+<aside id="side" hidden>
+<header><img src="hub-192.png" alt=""><h2>Aviation Hub</h2><button id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+<h3>Apps</h3><nav id="nav"></nav>
+<footer>
+<div id="folder">
+<button id="pick" hidden><svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg><span id="pickText">Choose device folder</span></button>
+<button id="forget" title="Stop using this folder" aria-label="Stop using this folder" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+</div>
+<a id="ext" target="_blank" rel="noopener" hidden><svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/></svg>Open in browser</a></footer>
+</aside>
+<script>
+// Paste the /exec link of the NEW Apps Script project here.
+const HUB = 'https://script.google.com/macros/s/AKfycbywifMhv24AxF0D4CJy91akrdRYbFsSH8exUXzKk-QLIvTrIkOnUMTaRpJOBV5TLL2J/exec';
+const $ = id => document.getElementById(id);
+const ICONS = [
+  [/inspection master/i, 'M9 4H6v17h12V4h-3M9 3h6v3H9zM9 13l2 2 4-4'],   // clipboard
+  [/aerodrome/i, 'M8 3 4 21M16 3l4 18M12 4v3M12 10.5v3M12 17v3'],        // runway
+  [/device/i, 'M4 5h16v11H4zM2 20h20'],                                      // laptop
+  [/library/i, 'M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14']  // book
+];
+// Folder reading works in Chrome and Edge, including Chrome 132+ on Android.
+const CAN = !!window.showDirectoryPicker;
+const LOCAL = [];
+let apps = [], frames = [];
+function open_(yes) { $('side').hidden = $('shade').hidden = !yes; }
+$('menu').onclick = () => open_(true);
+$('shade').onclick = $('close').onclick = () => open_(false);
+function show(i) {
+  const a = apps[i];
+  open_(false);
+  if (a.newTab) { window.open(a.url, '_blank'); return; }
+  if (!frames[i]) {
+    const f = frames[i] = document.createElement('iframe');
+    f.src = a.url; f.title = a.name;
+    f.allow = 'clipboard-read; clipboard-write; fullscreen';
+    $('main').appendChild(f);
+  }
+  frames.forEach((f, j) => { if (f) f.style.visibility = j === i ? 'visible' : 'hidden'; });
+  $('ext').href = a.url; $('ext').hidden = false;
+  [...$('nav').children].forEach((b, j) => b.setAttribute('aria-current', j === i));
+  try { localStorage.setItem('tab', i); } catch (e) {}
+}
+function draw(list) {
+  list = list.concat(LOCAL);
+  if (JSON.stringify(list) === JSON.stringify(apps)) return;
+  frames.forEach(f => f && f.remove());
+  apps = list; frames = []; $('nav').textContent = ''; $('msg').hidden = true;
+  apps.forEach((a, i) => {
+    const b = document.createElement('button');
+    const icon = ICONS.find(x => x[0].test(a.name));
+    b.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + (icon ? icon[1] : 'M4 4h16v16H4z') + '"/></svg>';
+    b.append(a.name); b.onclick = () => show(i);
+    $('nav').appendChild(b);
+  });
+  let last = 0; try { last = Number(localStorage.getItem('tab')) || 0; } catch (e) {}
+  show(apps[last] && !apps[last].newTab ? last : 0);
+}
+
+// ---- Device folder: read here, then passed to the library ----
+let folder = null, files = null, signature = '', scanning = null;
+const askers = new Map();   // library windows that asked for the files
+const db = new Promise((ok, no) => {
+  const r = indexedDB.open('hub-folder', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+});
+async function kv(mode, act) {
+  const d = await db;
+  return new Promise((ok, no) => {
+    const r = act(d.transaction('kv', mode).objectStore('kv'));
+    r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+  });
+}
+function label() {
+  $('pick').hidden = !CAN; $('forget').hidden = !folder;
+  $('pickText').textContent = folder ? 'Device folder: ' + folder.name : 'Choose device folder';
+}
+function prompt_(text) { $('allow').textContent = text || ''; $('allow').hidden = !text; }
+// Reads only the top folder and the folders opened in the library.
+let wanted = new Set(['']), lastDir = null, hubDirs = [], hubListed = [], scanLine = Promise.resolve();
+function send(win) {
+  if (win.closed) return askers.delete(win);
+  if (folder && !files) return;   // not read yet: the library keeps its last list
+  win.postMessage({ hubFiles: folder ? { name: folder.name, files, dirs: hubDirs, listed: hubListed } : null }, askers.get(win));
+}
+const sendAll = () => [...askers.keys()].forEach(send);
+// During a long scan the list goes out at most every 3 seconds, so the library is not kept busy.
+let sentAt = 0, later = 0;
+const asked = new Set();   // folders the library is waiting for
+function publish(atOnce) {
+  clearTimeout(later);
+  const wait = atOnce ? 0 : sentAt + 3000 - Date.now();
+  if (wait > 0) later = setTimeout(publish, wait, true);
+  else { sentAt = Date.now(); sendAll(); }
+}
+const order = (a, b) => (a.path + '/' + a.file.name).localeCompare(b.path + '/' + b.file.name);
+// The library asks for a folder when you open it.
+addEventListener('message', e => {
+  const path = e.data && e.data.hubList;
+  if (typeof path !== 'string' || !askers.has(e.source) || e.origin !== askers.get(e.source)) return;
+  wanted.add(path); needAccess();
+  if (cache.has(path)) publish(true); else asked.add(path);   // already read: send now
+  scan();
+});
+// Shows the Allow button only if the folder is needed and Chrome no longer allows reading it.
+async function needAccess() {
+  await ready;
+  if (folder && await folder.queryPermission({ mode: 'read' }) !== 'granted') prompt_('Allow access to ' + folder.name);
+}
+// One scan at a time.
+function scan() { return scanLine = scanLine.then(readWanted, readWanted); }
+// The whole tree is read in the background, a few folders at a time.
+const cache = new Map();   // path -> what is in that folder, oldest read first
+const BATCH = 20;
+function tree() {
+  const out = [], dirs = [], listed = [], todo = [];
+  const walk = path => {
+    const c = cache.get(path);
+    if (c === undefined) return todo.push(path);   // not read yet
+    if (!c) return;                                // could not be read
+    listed.push(path); out.push(...c.found);
+    c.sub.forEach(d => { dirs.push(d); walk(d); });
+  };
+  walk('');
+  return { out, dirs, listed, todo };
+}
+async function readFolder(dir, path) {
+  let d = dir;
+  for (const part of path ? path.split('/') : []) d = await d.getDirectoryHandle(part);
+  const pdfs = [], sub = [];
+  for await (const h of d.values()) {
+    if (h.kind === 'directory') sub.push(path ? path + '/' + h.name : h.name);
+    else if (/\.pdf$/i.test(h.name)) pdfs.push(h);
+  }
+  const got = await Promise.all(pdfs.map(h => h.getFile().catch(() => null)));
+  return { sub, found: got.filter(Boolean).map(file => ({ path, file })) };
+}
+async function readWanted() {
+  const dir = folder; if (!dir) return;
+  if (await dir.queryPermission({ mode: 'read' }) !== 'granted') return;   // ask only when a file is needed: see needAccess
+  if (lastDir && !(await lastDir.isSameEntry(dir))) { wanted = new Set(['']); cache.clear(); files = null; signature = ''; }
+  lastDir = dir;
+  // Unread folders come first. After that, the ones read longest ago are checked for changes.
+  const todo = tree().todo;
+  const batch = (todo.length ? todo : [...cache.keys()]).slice(0, BATCH);
+  for (const path of new Set([...wanted, ...batch])) {
+    let result = null;
+    try { result = await readFolder(dir, path); }
+    catch (e) { if (!path) throw e; wanted.delete(path); }
+    cache.delete(path); cache.set(path, result);
+  }
+  if (dir !== folder) return;
+  prompt_();
+  const t = tree();
+  t.out.sort(order);
+  const now = JSON.stringify([t.listed, t.dirs, t.out.map(f => [f.path, f.file.name, f.file.size, f.file.lastModified])]);
+  if (!files || now !== signature) {
+    // The first list, the last one and a folder just opened go out at once.
+    const atOnce = !files || !t.todo.length || t.listed.some(p => asked.has(p));
+    files = t.out; hubDirs = t.dirs; hubListed = t.listed; signature = now; publish(atOnce);
+    t.listed.forEach(p => asked.delete(p));
+  }
+  if (t.todo.length && askers.size && document.visibilityState === 'visible') setTimeout(sync, 100);
+}
+function sync() {
+  return scanning || (scanning = scan()
+    .catch(() => prompt_('Could not read ' + (folder ? folder.name : 'the folder') + '. Select to try again'))
+    .finally(() => scanning = null));
+}
+async function useFolder(dir) {
+  folder = dir; files = null; signature = ''; label(); prompt_();
+  await kv('readwrite', s => dir ? s.put(dir, 'dir') : s.delete('dir')).catch(() => {});
+  if (!dir) return sendAll();
+  if (scanning) await scanning;
+  await sync();
+}
+$('pick').onclick = async () => {
+  try { const dir = await showDirectoryPicker({ id: 'library', mode: 'read' }); open_(false); await useFolder(dir); }
+  catch (e) { if (e.name !== 'AbortError') alert(e.message); }
+};
+$('forget').onclick = () => useFolder(null);
+$('allow').onclick = async () => {
+  try { await folder.requestPermission({ mode: 'read' }); } catch (e) {}
+  sync();
+};
+const ready = CAN ? kv('readonly', s => s.get('dir')).then(d => { folder = d || null; }).catch(() => {}) : Promise.resolve();
+ready.then(() => { label(); sync(); });
+// Look for new, changed and deleted files while the Hub is on screen.
+const recheck = () => { if (folder && askers.size && document.visibilityState === 'visible') sync(); };
+setInterval(recheck, 60000);
+addEventListener('focus', recheck);
+document.addEventListener('visibilitychange', recheck);
+// Files go only to a library app: its page sits a few frames inside one of ours.
+function fromLibrary(win) {
+  for (let w = win; w && w !== window; w = w.parent) {
+    const i = frames.findIndex(f => f && f.contentWindow === w);
+    if (i >= 0) return /library/i.test(apps[i].name) && !/device/i.test(apps[i].name);
+    if (w === w.parent) break;
+  }
+  return false;
+}
+
+function hubKey(n) {
+  if (n === 0) return open_($('side').hidden);
+  const i = Math.floor((n - 1) / 3);
+  if (apps[i]) show(i);
+}
+function hubSwipe(d) {
+  const cur = [...$('nav').children].findIndex(b => b.getAttribute('aria-current') === 'true');
+  if (apps.length) show((cur + d + apps.length) % apps.length);
+}
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') open_(false);
+  const m = /^Numpad([0-9])$/.exec(e.code);
+  if (m) hubKey(Number(m[1]));
+});
+addEventListener('message', async e => {
+  if (!e.origin.endsWith('.googleusercontent.com') || !e.data) return;
+  if (e.data.hub === 'key') hubKey(e.data.v);
+  if (e.data.hub === 'swipe') hubSwipe(e.data.v);
+  if (e.data.hub === 'access' && fromLibrary(e.source)) needAccess();
+  if (CAN && (e.data.hub === 'files' || e.data.hub === 'rescan') && fromLibrary(e.source)) {
+    askers.set(e.source, e.origin);
+    await ready;
+    send(e.source);
+    sync();
+  }
+});
+let saved = null;
+try { saved = JSON.parse(localStorage.getItem('apps')); if (saved) draw(saved); } catch (e) {}
+if (!HUB) $('msg').textContent = 'Add your hub link in index.html and redeploy.';
+else fetch(HUB).then(r => r.json()).then(list => {
+  draw(list);
+  try { localStorage.setItem('apps', JSON.stringify(list)); } catch (e) {}
+}).catch(() => { if (!saved) $('msg').textContent = 'Could not load your apps. Check the hub link and your connection, then reopen.'; });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+<script src="hub-search.js"></script>
+<script src="hub-names.js"></script>
+<script src="hub-device.js"></script>
+</body>
+</html>
