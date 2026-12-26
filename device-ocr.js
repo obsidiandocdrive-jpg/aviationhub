@@ -120,10 +120,29 @@
   const drawPages = draw;
   draw = (...a) => { if (cur && cur.doc && !seen.has(cur.doc)) start(cur); return drawPages(...a); };
 
+  // Contents and index pages lose their columns as text, so they stay as printed.
+  function isIndex(text) {
+    if (/^.{0,120}?\b(TABLE OF CONTENTS|CONTENTS|Table of Contents|Contents|INDEX)\b/.test(text.replace(/\s+/g, ' ').trim())) return true;
+    const words = text.split(/\s+/).filter(Boolean);
+    const numbers = words.filter(w => /^\d+(\.\d+)*\.*$/.test(w)).length;
+    const sections = words.filter(w => /^\d+\.\d+(\.\d+)*$/.test(w)).length;
+    return sections >= 8 && numbers > words.length * .18;
+  }
+
   // Reflow uses the OCR text for scanned pages.
   const flow = flowPage;
   flowPage = async (t, n, box) => {
     const page = t.ocr && t.ocr.pages[n];
+    const text0 = page && page.text || (await (await t.doc.getPage(n)).getTextContent()).items.map(i => i.str).join(' ');
+    if (isIndex(text0)) {
+      const c = await picture(t.doc, n);
+      box.textContent = '';
+      const fig = el('div', box, 'fig'), img = el('img', fig);
+      img.src = c.toDataURL('image/jpeg', .9); img.alt = 'Page ' + n + ' as printed';
+      fig.title = 'Tap to enlarge'; fig.onclick = () => fig.classList.toggle('big');
+      box.style.height = '';
+      return;
+    }
     if (!page || !page.text) return flow(t, n, box);
     box.textContent = '';
     let text = '';
