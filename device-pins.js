@@ -3,18 +3,29 @@
 (() => {
 const menu = $('menu'), tools = $('tools');
 document.head.appendChild(document.createElement('style')).textContent = `
-#menu{max-width:none;max-height:none;overflow:visible;transform-origin:top right;padding:12px}
-#secs{column-gap:16px}.sec{break-inside:avoid;display:flex;flex-direction:column;gap:4px;padding-bottom:8px}
-#menu .grid button{position:relative;padding:12px 2px;font-size:12px}
-#menu .grid .ic{width:24px;height:24px}
-#menu #pinEdit{text-align:center;padding:9px;border-radius:10px;background:var(--bg);font-weight:600}
+#menu{width:340px;max-width:calc(100vw - 16px);max-height:none;overflow:visible;transform-origin:top right;padding:10px 12px}
+#secs{display:block}.sec{display:flex;flex-direction:column;gap:4px;padding-bottom:6px}
+#menu h3{text-transform:none;letter-spacing:0;font-size:12px;margin:4px 2px 0;min-height:22px}
+#menu h3+.grid{margin:0}
+#menu #pinEdit{position:absolute;top:6px;right:8px;z-index:1;min-width:32px;height:32px;padding:0 8px;display:flex;align-items:center;justify-content:center;border-radius:16px;font-weight:600}
+#menu .grid button{position:relative}
+#menu #fits{gap:2px}#menu #fits button{padding:7px 0;gap:3px;font-size:11px;border-radius:8px}
+#menu #flow_all{order:1}#menu #flow_clean{order:2}#menu #flow_smart{order:3}
+#menu .seg{display:flex;gap:2px;padding:2px;background:var(--bg);border-radius:10px}
+#menu .seg button{flex:1;flex-direction:row;justify-content:center;padding:7px 2px;border-radius:8px;font-size:12px;background:none}
+#menu .seg .ic{display:none}#menu .seg button.on{background:var(--panel);box-shadow:0 1px 3px #0003;font-weight:600}
+#menu #themes{display:flex;justify-content:space-between}
+#menu #themes button{padding:3px;border-radius:50%;background:none}#menu #themes button>span:last-child{display:none}
+#menu #themes .sw{width:32px;height:32px}#menu #themes button.on .sw{box-shadow:0 0 0 2px var(--panel),0 0 0 4px #1668a8}
+.sec.doc{border-top:1px solid var(--line);padding:4px 0 0}.sec.doc h3{display:none}
+#menu .sec.doc .grid{display:flex;flex-direction:column;gap:0}
+#menu .sec.doc button{flex-direction:row;justify-content:flex-start;gap:12px;padding:8px;font-size:13px;border-radius:8px}
+#menu #mark,#menu #close{display:none}
+#menu #fits button.on,#menu #fits button.on .ic,#menu .sec.doc button.on{background:var(--bg)}
 #menu.pinning .grid button{outline:1px dashed var(--mute);outline-offset:-2px}
-#menu.pinning .grid button[data-pinned]::after{content:'★';position:absolute;top:2px;right:6px;font-size:14px}
-@media(max-width:600px),(max-height:700px){
-#menu{padding:8px}#menu .grid,#menu .grid.three,#menu #themes{grid-template-columns:repeat(4,1fr)}
-#menu .grid.two{grid-template-columns:repeat(2,1fr)}
-#menu .grid button{padding:6px 2px;gap:3px;font-size:11px}#menu .grid .ic{width:20px;height:20px}
-#menu #themes .sw{width:28px;height:28px}.sec{padding-bottom:2px}}
+#menu.pinning .grid button[data-pinned]::after{content:'★';position:absolute;top:0;right:2px;font-size:12px}
+@media(max-width:600px){#menu{position:fixed;left:0;right:0;top:auto;bottom:0;width:100%;max-width:none;max-height:85vh;overflow:auto;border-radius:16px 16px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+#menu .sec.doc button{padding:11px 8px}}
 #pinBar{display:flex;align-items:center;gap:2px}
 #pinBar.row{flex-wrap:wrap;padding:2px 6px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
 #pinBar.inline{margin-left:auto;min-width:0;overflow-x:auto}#pinBar.inline:not([hidden])~#star{margin-left:0}
@@ -47,7 +58,7 @@ function sync() {
     c.disabled = o.disabled;
     const name = o.lastElementChild.textContent;
     c.title = o.title || name; c.setAttribute('aria-label', name);
-    if (o.matches('[data-fit],[data-align],[data-theme],#offline')) c.setAttribute('aria-pressed', o.classList.contains('on'));
+    if (o.matches('[data-fit],[data-align],[data-theme],#offline,#flow_off')) c.setAttribute('aria-pressed', o.classList.contains('on'));
   });
 }
 // Wide screens keep pins in the toolbar; narrow ones get a row below it.
@@ -72,7 +83,9 @@ function build() {
 }
 function setPinning(on) {
   pinning = on; menu.classList.toggle('pinning', on); edit.setAttribute('aria-pressed', on);
-  edit.textContent = on ? 'Done (tap an item to pin or unpin it)' : 'Pin to toolbar';
+  edit.title = on ? 'Finish pinning' : 'Pin to toolbar'; edit.setAttribute('aria-label', edit.title);
+  if (on) edit.textContent = 'Done: tap items to pin';
+  else { edit.textContent = ''; ICONS.pin = 'M9 3h6l-1 7 4 4H6l4-4zM12 14v7'; icon(edit, 'pin'); }
 }
 edit.onclick = e => { e.stopPropagation(); setPinning(!pinning); fit(); };
 // While pinning, a tap chooses the item instead of running it.
@@ -83,22 +96,14 @@ menu.addEventListener('click', e => {
   pins = pins.includes(key) ? pins.filter(k => k !== key) : [...pins, key];
   keepLocal('readerPins', pins); build(); fit();
 }, true);
-// Choose the number of columns that needs the least shrinking, then shrink only if still needed.
+// A short screen shrinks the panel; phones show it as a sheet from the bottom.
 function fit() {
   if (menu.hidden) return;
   menu.style.transform = '';
-  const vw = document.documentElement.clientWidth;
+  if (matchMedia('(max-width:600px)').matches) return;
   const room = innerHeight - menu.getBoundingClientRect().top - 12;
-  const most = Math.max(1, Math.floor((vw - 16) / 280));
-  let best = null;
-  [2, 1, 3].filter(n => n <= most).forEach(n => {
-    const width = Math.min(n === 1 ? 360 : n * 310, vw - 16);
-    menu.style.width = width + 'px'; secs.style.columnCount = n;
-    const scale = Math.min(1, room / menu.offsetHeight);
-    if (!best || scale > best.scale + .01) best = { n, width, scale };
-  });
-  menu.style.width = best.width + 'px'; secs.style.columnCount = best.n;
-  if (best.scale < 1) menu.style.transform = 'scale(' + best.scale + ')';
+  const scale = Math.min(1, room / menu.offsetHeight);
+  if (scale < 1) menu.style.transform = 'scale(' + scale + ')';
 }
 new MutationObserver(() => { if (menu.hidden) setPinning(false); else fit(); }).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
 new MutationObserver(sync).observe(secs, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'disabled', 'title'] });
@@ -165,5 +170,19 @@ new ResizeObserver(() => {
     tall = view.clientHeight;
   }, 250);
 }).observe(view);
+// Short names in the panel; the full name stays as the tooltip.
+const rename = (id, short, full) => { $(id).querySelector('span').textContent = short; $(id).title = full; };
+rename('fit_actual', '1:1', 'Actual size'); rename('fit_width', 'Width', 'Fit width'); rename('fit_page', 'Page', 'Fit page');
+rename('fit_single', 'Single', 'Single page'); rename('fit_visible', 'Visible', 'Fit visible'); rename('align_left', 'Left', 'Align left');
+$('fits').append($('fit_actual'));
+$('themes').querySelectorAll('button').forEach(b => b.title = b.lastElementChild.textContent);
+const off = document.createElement('button');
+off.id = 'flow_off'; off.type = 'button'; el('span', off, '', 'Off'); icon(off, 'page'); off.title = 'Reflow off';
+off.onclick = () => { if (cur && isFlow(cur.mode)) setView('width'); };
+$('flow_all').before(off);
+$('flow_all').parentNode.className = 'grid seg'; $('align_left').parentNode.className = 'grid seg';
+$('chapters').closest('.sec').classList.add('doc');
+const drawSingle = draw;
+draw = function () { off.classList.toggle('on', !!cur && !isFlow(cur.mode)); return drawSingle(); };
 setPinning(false); build();
 })();
