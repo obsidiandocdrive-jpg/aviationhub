@@ -80,6 +80,7 @@
         data = saved ? saved.data : []; loadedFor = dir; tell();
       }
       if (doneFor === dir) return;
+      if (!askers.size) return;   // update the index only after the Library has asked for files
       const had = access;
       access = await dir.queryPermission({ mode: 'read' }) === 'granted';
       if (!access) { if (had) tell(); return; }
