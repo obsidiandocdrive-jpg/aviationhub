@@ -311,7 +311,7 @@ const keepLocal = (k, v) => { try { localStorage.setItem('dev:' + k, JSON.string
 ['data:marks', 'tabs2', 'state', 'places', 'view'].forEach(k => {
   try { const v = localStorage.getItem('dev:' + k); if (v) localStorage.setItem('dev:' + k, v.replace(/"local_(?!\d+_)/g, '"dir_')); } catch (e) {}
 });
-let roots = [], pending = [], scanning = null, scannedAt = 0, lastBody = '', lastBuilt = '';
+let roots = [], pending = [], scanning = null, fullCheck = false, scannedAt = 0, lastBody = '', lastBuilt = '';
 const handles = new Map();
 const kv = (mode, act) => new Promise((ok, no) => {
   const r = indexedDB.open('device-files', 1);
@@ -342,11 +342,22 @@ function uniqueKey(list, name) {
   return key;
 }
 // Names first, several folders at a time, so the tree appears quickly. Dates and sizes follow.
-async function readTree(handle, step, old) {
+// recheck: read every file's date again (Refresh). Otherwise only new files are read.
+async function readTree(handle, step, old, recheck) {
   const kept = new Map(old.list.map(f => [f[0], f]));
+  // Folders finished by a scan that was interrupted in the last day are not listed again.
+  const skip = new Set(!recheck && Date.now() - old.at < 86400000 ? old.done : []);
   const dirs = [], list = [], found = [], done = new Set(), queue = [[handle, '']];
   const now = { dirs, list, found, done };
   async function names([dir, path]) {
+    if (skip.has(path)) {
+      for (const d of old.dirs.filter(d => d[2] === path)) {
+        const h = await dir.getDirectoryHandle(d[1]).catch(() => null);
+        if (h) { dirs.push(d); queue.push([h, d[0]]); }
+      }
+      old.list.filter(f => f[2] === path).forEach(f => { list.push([...f]); found.push([f[0], null, dir]); });
+      done.add(path); return;
+    }
     const all = [];
     try { for await (const h of dir.values()) all.push(h); }
     catch (e) { if (!path) throw e; return; }
@@ -356,7 +367,7 @@ async function readTree(handle, step, old) {
       if (h.kind === 'directory') { dirs.push([full + '/', h.name, path]); queue.push([h, full + '/']); }
       else if (/\.pdf$/i.test(h.name)) {
         const was = kept.get(full);
-        list.push([full, h.name, path, was ? was[3] : '', was ? was[4] : 0]); found.push([full, h]);
+        list.push([full, h.name, path, was ? was[3] : '', was ? was[4] : 0]); found.push([full, h, dir]);
       }
     }
     done.add(path);
@@ -367,12 +378,15 @@ async function readTree(handle, step, old) {
     now.note = done.size + ' folders, ' + list.length + ' PDFs…';
     await step(now);
   }
-  for (let i = 0; i < found.length; i += 8) {
-    await Promise.all(found.slice(i, i + 8).map(async ([, h], k) => {
-      const file = await h.getFile().catch(() => null); if (!file) return;
-      list[i + k][3] = new Date(file.lastModified).toISOString(); list[i + k][4] = file.size;
+  const todo = list.map((f, i) => i).filter(i => recheck || !list[i][3]);
+  for (let n = 0; n < todo.length; n += 8) {
+    await Promise.all(todo.slice(n, n + 8).map(async i => {
+      const [, h, dir] = found[i];
+      const file = await Promise.resolve(h || dir.getFileHandle(list[i][1])).then(h => h.getFile()).catch(() => null);
+      if (!file) return;
+      list[i][3] = new Date(file.lastModified).toISOString(); list[i][4] = file.size;
     }));
-    now.note = 'checking dates, ' + Math.min(i + 8, found.length) + ' of ' + found.length + '…';
+    now.note = 'reading new file dates, ' + Math.min(n + 8, todo.length) + ' of ' + todo.length + '…';
     await step(now);
   }
   return { dirs, list, found };
@@ -403,6 +417,7 @@ function indexOfParts(parts) {
 }
 async function scanFolder() {
   roots = await readRoots();
+  const recheck = fullCheck; fullCheck = false;
   const parts = [], open = [], locked = [];
   for (const r of roots) {
     const part = { r, data: await kv('readonly', s => s.get('list:' + r.key)) || { dirs: [], list: [] } };
@@ -423,8 +438,8 @@ async function scanFolder() {
       line.textContent = 'Reading ' + r.key + ': ' + now.note;
       show(indexOfParts(parts)); drawn = Date.now();
       // Kept as it goes, so closing the app does not lose the work.
-      if (Date.now() - stored > 5000) { stored = Date.now(); await save(part.data); }
-    }, old).catch(e => { say('Could not finish reading ' + r.key + ': ' + e.message); return null; });
+      if (Date.now() - stored > 5000) { stored = Date.now(); await save({ ...part.data, done: [...now.done], at: Date.now() }); }
+    }, old, recheck).catch(e => { say('Could not finish reading ' + r.key + ': ' + e.message); return null; });
     line.remove();
     if (tree) { part.data = { dirs: tree.dirs, list: tree.list }; await save(part.data); }
   }
@@ -562,7 +577,8 @@ async function syncMarks() {
 addEventListener('online', () => syncSoon());
 const LOCAL = {
   start: () => ({ excluded: data('excluded'), marks: data('marks'), bmFolders: data('folders') }),
-  getIndex, refreshIndex: () => getIndex(), searchInside,
+  getIndex, searchInside,
+  refreshIndex: async () => { await (scanning || Promise.resolve()).catch(() => {}); fullCheck = true; return getIndex(); },
   setExcluded: v => put('excluded', v),
   saveBookmarkFolders: v => { put('folders', v); record('saveBookmarkFolders', v); },
   addBookmark: b => { put('marks', data('marks').filter(x => x.key !== b.key).concat(b)); record('addBookmark', b); },
