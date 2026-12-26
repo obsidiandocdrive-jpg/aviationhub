@@ -1,0 +1,61 @@
+// Device Explorer: page slider, progress line and zoom buttons in the ⋮ menu, as in Aviation Library.
+// Load after device-notes.js, device-pins.js and device-ocr.js.
+
+// ---- Reading progress: line under the toolbar and page slider. ----
+(() => {
+  if ($('prog')) return;   // already added elsewhere
+  const view = $('view'), float = $('float'), main = view.parentNode;
+  el('style', document.head, '', `
+#total{display:inline!important;font-size:12px}
+#readLine{flex:none;height:3px;background:var(--line)}#readLine i{display:block;height:100%;width:0;background:#0b57d0}
+body:is([data-theme=dark],[data-theme=black]) #readLine i{background:#8ab4f8}
+#prog input{display:block;width:100%;height:24px;margin:0;padding:0;border:0;background:none;cursor:pointer;touch-action:none}
+#prog{text-align:center;font-size:12px;font-variant-numeric:tabular-nums}`);
+  const line = document.createElement('div'), fill = document.createElement('i');
+  line.id = 'readLine'; line.append(fill); view.before(line);
+  const box = document.createElement('div'), label = document.createElement('div'), slider = document.createElement('input');
+  box.id = 'prog'; slider.type = 'range'; slider.min = 1; slider.step = 1; slider.setAttribute('aria-label', 'Go to page');
+  box.append(label, slider); main.append(box);
+  let dragging = false, frame = 0;
+  function update() {
+    frame = 0;
+    const off = float.hidden || !cur || !cur.doc;
+    line.hidden = box.hidden = off;
+    if (off) return;
+    const room = view.scrollHeight - view.clientHeight;
+    const done = room > 0 ? Math.min(100, Math.max(0, Math.round(view.scrollTop / room * 100))) : 100;
+    const total = cur.doc.numPages, page = Math.min(cur.page || 1, total);
+    fill.style.width = done + '%';
+    label.textContent = 'Page ' + page + ' of ' + total + ' (' + done + '%)';
+    slider.max = total; if (!dragging) slider.value = page;
+  }
+  const soon = () => { if (!frame) frame = requestAnimationFrame(update); };
+  view.addEventListener('scroll', soon, { passive: true });
+  new MutationObserver(soon).observe(view, { childList: true, subtree: true });
+  new MutationObserver(soon).observe(float, { attributes: true, attributeFilter: ['hidden'] });
+  new ResizeObserver(soon).observe(view);
+  slider.oninput = () => { move(+slider.value); soon(); };
+  box.addEventListener('pointerdown', () => dragging = true);
+  const release = () => { dragging = false; };
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+  soon();
+})();
+
+// ---- Page slider and zoom buttons live in the ⋮ menu, not over the page. ----
+(() => {
+  if ($('nav')) return;
+  const nav = el('div', $('menu')); nav.id = 'nav';
+  nav.append($('prog'), $('float'));
+  // Keep the menu open, so zoom and page buttons can be tapped again.
+  nav.addEventListener('click', e => e.stopPropagation());
+  el('style', document.head, '', `
+#nav{display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:8px}
+#menu #prog{position:static;transform:none;width:auto;padding:0 4px;border:0;background:none;color:inherit;opacity:1;visibility:visible}
+#menu #prog input{accent-color:#0b57d0}
+#menu #float,#menu #float.idle{position:static;transform:none;justify-content:space-between;padding:0;border:0;background:none;box-shadow:none;opacity:1}
+#menu #float button{flex:none;color:inherit;justify-content:center}
+#menu #float button:hover{background:#8883}
+#menu #float i{background:var(--line)}
+body.reading #view{padding-bottom:6px}`);
+})();
