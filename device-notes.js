@@ -8,6 +8,7 @@ document.head.appendChild(document.createElement('style')).textContent = `
 #anPop>div{display:flex;flex-direction:column;gap:2px}#anPop>div+div{border-left:1px solid var(--line);padding-left:6px}
 #anPop button{border:0;text-align:left;padding:8px 10px;white-space:nowrap}
 #anPop .col button{color:#1b2b36}#anPop .col button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #1b2b36}
+#anPop .anico{display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0}#anPop .anico .ic{width:20px;height:20px}#anPop .col button{height:40px}
 #anPop textarea{width:min(280px,76vw);height:100px;font:inherit;color:var(--ink);background:var(--panel)}
 .antabs{display:flex;gap:6px;margin-bottom:8px}.antabs .on{background:#c2e7ff;font-weight:600}
 .anitem{display:block;width:100%;text-align:left;border:0;margin:4px 0;color:#1b2b36;overflow-wrap:anywhere}
@@ -127,10 +128,19 @@ function copy(text) {
   const old = () => { const a = el('textarea', document.body); a.value = text; a.select(); const ok = document.execCommand('copy'); a.remove(); say(ok ? 'Copied' : 'Could not copy.'); };
   navigator.clipboard ? navigator.clipboard.writeText(text).then(() => say('Copied'), old) : old();
 }
+Object.assign(ICONS, {
+  'an:Copy': 'M9 9h11v11H9zM5 15H4V4h11v1',
+  'an:Comment': 'M4 5h16v11H9l-5 4zM12 8v5M9.5 10.5h5',
+  'an:Copy and highlight': 'M5 15H4V4h11v5M9 9h11v11H9zM12 17v-2l4-4 2 2-4 4zM12 17h6',
+  'an:Remove highlight': 'M9 20h11M4 15l10-10 6 6-9 9H9zM9 10l6 6'
+});
 function menuFor(item, x, y) {
   close(); pop = el('div', document.body); pop.id = 'anPop';
   const a = el('div', pop), b = el('div', pop, 'col');
-  const act = (label, fn) => el('button', a, '', label).onclick = fn;
+  const act = (label, fn) => {
+    const s = el('button', a, 'anico'), key = 'an:' + label;
+    s.title = label; s.setAttribute('aria-label', label); icon(s, key); s.onclick = fn;
+  };
   // A highlight that carries a comment is kept, so the comment is not lost.
   act('Copy', () => { copy(item.text); close(); if (!item.note) change(item, { del: true }); });
   act('Comment', () => {
