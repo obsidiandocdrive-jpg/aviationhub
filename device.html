@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Device files</title>
+<title>Device Explorer</title>
 <base target="_blank">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/spark-md5/3.0.2/spark-md5.min.js"></script>
 <style>
 :root{--navy:#10324a;--bg:#e9edf0;--panel:#fff;--ink:#1b2b36;--mute:#647683;--line:#d5dde2;--blue:#1668a8;--mark:#f2b705}
 *{box-sizing:border-box}
@@ -207,31 +208,32 @@ aside .off>.item::after{content:' (excluded)';font-size:11px}
 .tools2{position:relative;display:flex;gap:6px;flex:none}.tools2>button{display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:50%}
 #choose{position:absolute;right:0;top:50px;z-index:10;width:210px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003}#choose button{display:block;width:100%;text-align:left;border:0}#choose button:hover{background:var(--bg)}#choose .on{background:#c2e7ff;font-weight:600}#choose hr{border:0;border-top:1px solid var(--line)}
 .gname small{flex:none;font-weight:400}
-#drive{display:none!important}#allow{margin:0 12px 8px}
+#drive{display:none!important}#allow{margin:0 12px 8px}#exAdds{padding:0 12px}#exAdds[hidden],#exAdds [hidden]{display:none}
 </style>
 </head>
 <body>
 <header>
   <button id="burger" aria-label="Show or hide sidebar"></button>
-  <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 15.5v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0v5l-8 5v2l8-2.5v5.5l-2 1.5V22l3.500-1 3.500 1v-2l-2-1.500V13z"/></svg></span>
-  <b>Device files</b>
+  <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" style="fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M4 5h16v11H4zM2 20h20"/></svg></span>
+  <b>Device Explorer</b>
   <div class="search"><button id="go" aria-label="Search"></button><input id="q" type="search" placeholder="Search documents" aria-label="Search documents"></div>
   <span class="tools2"><button id="modeBtn" aria-haspopup="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></button><button id="sortBtn" aria-haspopup="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg></button><div id="choose" role="menu" hidden></div></span>
   <select id="nmode" hidden><option value="exact">Exact phrase</option><option value="words">All words</option><option value="path">Name + folder</option><option value="starts">Starts with</option></select>
 </header>
 
 <div id="body">
-<nav id="side" aria-label="Sections"><button data-p="tree" class="on">Files</button><button data-p="results">Search</button><button data-p="marks">Bookmarks</button><button data-p="saved">Saved</button><button data-p="device">Device</button><button id="refresh" title="Refresh index">Refresh</button></nav>
+<nav id="side" aria-label="Sections"><button data-p="tree" class="on">Explorer</button><button data-p="results">Search</button><button data-p="marks">Bookmarks</button><button data-p="saved">Saved</button><button id="refresh" title="Refresh index">Refresh</button></nav>
 <aside>
-  <h2 id="heading">Files</h2>
+  <h2 id="heading">Explorer</h2>
   <div id="modes" hidden><button data-m="1" class="on">Inside files</button><button data-m="">File names</button><select id="mode" hidden><option value="1"></option><option value=""></option></select></div>
+  <div class="adds" id="exAdds"><button id="addRoot" data-icon="addfolder" aria-label="Add folder" title="Add folder"></button><button id="addFiles" data-icon="addfile" aria-label="Add files" title="Add files"></button></div>
   <button id="allow" hidden></button>
   <div id="tree" class="panel"><div class="note">Opening your library…</div></div>
   <div id="results" class="panel" hidden><div class="note">Search by file name or by words inside files.</div></div>
   <div id="marks" class="panel" hidden></div>
   <div id="saved" class="panel" hidden></div>
   <div id="device" class="panel" hidden>
-    <div class="adds"><button id="addFolder">Choose folder</button><button id="addFiles" data-icon="addfile" aria-label="Add files" title="Add files"></button><button id="devInside" data-icon="inside" aria-label="Search inside files" title="Search inside files" hidden></button></div>
+    <div class="adds"><button id="addFolder" hidden></button><button id="devInside" data-icon="inside" aria-label="Search inside files" title="Search inside files" hidden></button></div>
     <input id="pickFiles" type="file" accept="application/pdf,.pdf" multiple hidden><input id="pickFolder" type="file" webkitdirectory multiple hidden>
     <div id="local"></div>
   </div>
@@ -283,7 +285,7 @@ aside .off>.item::after{content:' (excluded)';font-size:11px}
   <div id="jobs" role="status"></div>
   <div id="sync" role="status"></div>
   <div id="markForm"></div>
-  <div id="view"><div class="note">Choose a document from the library. To leave a folder or PDF out of searches, hover over it (or press and hold) and open its menu.</div></div>
+  <div id="view"><div class="note">Choose a document from the Explorer. To leave a folder or PDF out of searches, hover over it (or press and hold) and open its menu.</div></div>
   <div id="float" role="toolbar" aria-label="Page and zoom" hidden>
     <button id="prev" data-icon="prev" aria-label="Previous page" title="Previous page"></button><i></i>
     <button id="out" data-icon="zout" aria-label="Zoom out" title="Zoom out"></button>
@@ -306,46 +308,78 @@ const keepLocal = (k, v) => { try { localStorage.setItem('dev:' + k, JSON.string
 ['data:marks', 'tabs2', 'state', 'places', 'view'].forEach(k => {
   try { const v = localStorage.getItem('dev:' + k); if (v) localStorage.setItem('dev:' + k, v.replace(/"local_(?!\d+_)/g, '"dir_')); } catch (e) {}
 });
-let root = null, scanning = null, lastBody = '', lastBuilt = '';
+let roots = [], pending = [], scanning = null, lastBody = '', lastBuilt = '';
 const handles = new Map();
-// The Hub menu saves the chosen folder here.
-const rootStore = value => new Promise(ok => {
+const kv = (mode, act) => new Promise((ok, no) => {
   const r = indexedDB.open('device-files', 1);
   r.onupgradeneeded = () => r.result.createObjectStore('kv');
-  r.onerror = () => ok();
+  r.onerror = () => no(r.error);
   r.onsuccess = () => {
-    const d = r.result, t = d.transaction('kv', value ? 'readwrite' : 'readonly'), s = t.objectStore('kv');
-    const q = value ? s.put(value, 'root') : s.get('root');
+    const d = r.result, t = d.transaction('kv', mode), q = act(t.objectStore('kv'));
     t.oncomplete = () => { d.close(); ok(q.result); };
-    t.onerror = () => { d.close(); ok(); };
+    t.onerror = () => { d.close(); no(t.error); };
   };
 });
-function askAccess() {
-  $('allow').textContent = root ? 'Show files in ' + root.name : 'Choose folder'; $('allow').hidden = false;
+// Each folder is {key, prefix, handle}. The folder chosen before keeps its old file ids.
+async function readRoots() {
+  let list = await kv('readonly', s => s.get('roots'));
+  const old = await kv('readonly', s => s.get('root'));
+  if (!list) list = [];
+  if (old) {
+    let known = false;
+    for (const r of list) known = known || await r.handle.isSameEntry(old);
+    if (!known) list.push({ key: uniqueKey(list, old.name), prefix: list.some(r => r.prefix === '') ? '~' + uniqueKey(list, old.name) + '/' : '', handle: old });
+    await kv('readwrite', s => s.put(list, 'roots')); await kv('readwrite', s => s.delete('root'));
+  }
+  return list;
 }
-async function scanFolder() {
-  root = await rootStore() || null;
-  if (!root) { askAccess(); throw new Error('Choose a folder to begin.'); }
-  if (await root.queryPermission({ mode: 'read' }) !== 'granted') { askAccess(); throw new Error('Allow access to see your files.'); }
-  const folders = [['d:', '', -1]], list = [], found = new Map();
-  async function walk(dir, path, at) {
+function uniqueKey(list, name) {
+  let key = name, n = 1;
+  while (list.some(r => r.key === key)) key = name + ' (' + ++n + ')';
+  return key;
+}
+async function readTree(handle) {
+  const dirs = [], list = [], found = [];
+  async function walk(dir, path) {
     const all = [];
     for await (const h of dir.values()) all.push(h);
     all.sort((a, b) => a.name < b.name ? -1 : 1);
     for (const h of all) {
       if (h.kind === 'directory') {
-        const i = folders.push(['d:' + path + h.name, h.name, at]) - 1;
-        await walk(h, path + h.name + '/', i).catch(() => {});
+        dirs.push([path + h.name + '/', h.name, path]);
+        await walk(h, path + h.name + '/').catch(() => {});
       } else if (/\.pdf$/i.test(h.name)) {
         const file = await h.getFile().catch(() => null); if (!file) continue;
-        const id = 'dir_' + path + h.name;
-        found.set(id, h); list.push([id, h.name, at, 1, new Date(file.lastModified).toISOString(), file.size]);
+        list.push([path + h.name, h.name, path, new Date(file.lastModified).toISOString(), file.size]);
+        found.push([path + h.name, h]);
       }
     }
   }
-  await walk(root, '', 0);
+  await walk(handle, '');
+  return { dirs, list, found };
+}
+function askAccess() {
+  $('allow').hidden = !pending.length;
+  if (pending.length) $('allow').textContent = 'Allow access to ' + pending[0].key + (pending.length > 1 ? ' (' + pending.length + ' folders waiting)' : '');
+}
+async function scanFolder() {
+  roots = await readRoots();
+  const folders = [['d:', '', -1]], list = [], found = new Map(), locked = [];
+  for (const r of roots) {
+    let tree = null;
+    if (await r.handle.queryPermission({ mode: 'read' }) === 'granted') {
+      tree = await readTree(r.handle).catch(() => null);
+      if (tree) await kv('readwrite', s => s.put({ dirs: tree.dirs, list: tree.list }, 'list:' + r.key));
+    } else locked.push(r);
+    // Without access, show what was there last time.
+    const kept = tree || await kv('readonly', s => s.get('list:' + r.key)) || { dirs: [], list: [] };
+    const at = new Map([['', folders.push(['r:' + r.key, r.key, 0]) - 1]]);
+    kept.dirs.forEach(([path, name, parent]) => at.set(path, folders.push(['d:' + r.prefix + path.slice(0, -1), name, at.get(parent)]) - 1));
+    kept.list.forEach(([path, name, parent, time, size]) => list.push(['dir_' + r.prefix + path, name, at.get(parent), 1, time, size]));
+    if (tree) tree.found.forEach(([path, h]) => found.set('dir_' + r.prefix + path, h));
+  }
   handles.clear(); found.forEach((h, id) => handles.set(id, h));
-  $('allow').hidden = true;
+  pending = locked; askAccess();
   const body = JSON.stringify({ folders, files: list }).slice(1);
   if (body !== lastBody) { lastBody = body; lastBuilt = new Date().toISOString(); }
   return '{"built":"' + lastBuilt + '",' + body;
@@ -354,8 +388,34 @@ async function getIndex(known) {
   const json = await (scanning || (scanning = scanFolder().finally(() => scanning = null)));
   return known === lastBuilt ? '' : json;
 }
+// Read the folders again after one is added, allowed or removed.
+const rescan = () => (scanning || Promise.resolve()).catch(() => {})
+  .then(() => call('getIndex', builtAt(shown))).then(json => { show(json); say(''); }, e => say(e.message));
+async function addRoot() {
+  let handle;
+  try { handle = await showDirectoryPicker({ id: 'library', mode: 'read' }); }
+  catch (e) { if (e.name !== 'AbortError') say(e.message); return; }
+  try {
+    const list = await readRoots();
+    for (const r of list) if (await r.handle.isSameEntry(handle)) return say(r.key + ' is already added.');
+    const key = uniqueKey(list, handle.name);
+    list.push({ key, prefix: '~' + key + '/', handle });
+    await kv('readwrite', s => s.put(list, 'roots'));
+    say('Reading ' + key + '…'); await rescan();
+  } catch (e) { say(e.message); }
+}
+async function removeRoot(key) {
+  const list = await readRoots(), gone = list.find(r => r.key === key); if (!gone) return;
+  const kept = await kv('readonly', s => s.get('list:' + key));
+  const ids = new Set(((kept || {}).list || []).map(x => 'dir_' + gone.prefix + x[0]));
+  tabs.filter(t => ids.has(t.id)).forEach(closeTab);
+  await kv('readwrite', s => s.put(list.filter(r => r !== gone), 'roots'));
+  await kv('readwrite', s => s.delete('list:' + key));
+  await rescan();
+}
 async function fileBytes(id) {
-  if (!handles.has(id)) await getIndex().catch(() => {});
+  if (id.indexOf('dir_') !== 0) return null;
+  if (!handles.has(id) && !handles.size) await getIndex().catch(() => {});
   const h = handles.get(id); if (!h) return null;
   try { return new Uint8Array(await (await h.getFile()).arrayBuffer()); } catch (e) { return null; }
 }
@@ -376,13 +436,80 @@ async function searchInside(raw) {
 }
 const data = k => load('data:' + k, []);
 const put = (k, v) => localStorage.setItem('dev:data:' + k, JSON.stringify(v));
+// ---- Shared bookmarks, through the library's hidden sync page. ----
+let syncBox = load('syncbox', []), syncing = false, frame = null, peer = null, peerOrigin = '', linking = null, seq = 0, syncTimer = 0, onReady = null;
+const replies = new Map();
+function libraryUrl() {
+  try {
+    const app = JSON.parse(localStorage.getItem('apps')).find(a => /library/i.test(a.name) && !/device/i.test(a.name));
+    const url = new URL(app.url); url.searchParams.set('page', 'sync'); return url.href;
+  } catch (e) { return ''; }
+}
+addEventListener('message', e => {
+  if (!frame || !e.origin.endsWith('.googleusercontent.com') || !e.data || !e.data.markSync) return;
+  let w = e.source;
+  while (w && w !== frame.contentWindow && w !== w.parent) w = w.parent;
+  if (w !== frame.contentWindow) return;   // only the page loaded here
+  const m = e.data.markSync;
+  if (m.ready) { peer = e.source; peerOrigin = e.origin; if (onReady) onReady(); return; }
+  const r = replies.get(m.n); if (!r) return;
+  replies.delete(m.n); m.error ? r.no(new Error(m.error)) : r.ok(m.ok);
+});
+function connect() {
+  if (peer) return Promise.resolve();
+  return linking || (linking = new Promise((ok, no) => {
+    const url = libraryUrl();
+    if (!url) return no(new Error('Open this page from Aviation Hub.'));
+    const timer = setTimeout(() => { frame.remove(); frame = null; no(new Error('Your account did not answer.')); }, 30000);
+    onReady = () => { clearTimeout(timer); ok(); };
+    frame = document.createElement('iframe'); frame.style.display = 'none'; frame.src = url; document.body.append(frame);
+  }).finally(() => linking = null));
+}
+function remote(name, arg) {
+  return new Promise((ok, no) => {
+    const n = ++seq, timer = setTimeout(() => { replies.delete(n); no(new Error('No reply from your account.')); }, 30000);
+    replies.set(n, { ok: v => { clearTimeout(timer); ok(v); }, no: e => { clearTimeout(timer); no(e); } });
+    peer.postMessage({ markSync: { n, name, arg } }, peerOrigin);
+  });
+}
+function record(name, arg) { syncBox.push({ name, arg }); keepLocal('syncbox', syncBox); syncSoon(); }
+function syncSoon(wait = 300) { clearTimeout(syncTimer); syncTimer = setTimeout(syncMarks, wait); }
+function syncNote(text) {
+  const box = $('sync'); box.textContent = text || '';
+  if (text) el('button', box, '', 'Retry').onclick = () => { peer = null; if (frame) frame.remove(); frame = null; syncMarks(); };
+}
+async function syncMarks() {
+  if (syncing) return syncSoon(1000);
+  syncing = true;
+  try {
+    await connect();
+    // First time: the bookmarks already here are added to the shared list, not put in place of it.
+    if (!load('joined', false)) {
+      const s = await remote('start'), have = new Set(s.marks.map(m => m.key));
+      const first = data('marks').filter(m => !have.has(m.key)).map(m => ({ name: 'addBookmark', arg: m }));
+      const all = [...new Set([...s.bmFolders, ...data('folders')])];
+      if (all.length > s.bmFolders.length) first.push({ name: 'saveBookmarkFolders', arg: all });
+      syncBox = first.concat(syncBox); keepLocal('syncbox', syncBox); keepLocal('joined', true);
+    }
+    while (syncBox.length) { await remote(syncBox[0].name, syncBox[0].arg); syncBox.shift(); keepLocal('syncbox', syncBox); }
+    const s = await remote('start');
+    if (syncBox.length) return syncSoon();   // changed while reading
+    put('marks', s.marks); put('folders', s.bmFolders);
+    bm = s.marks; bmFolders = s.bmFolders; marksFresh = true; syncNote(''); refreshMarks(); matchMarks();
+  } catch (e) {
+    syncNote('Bookmarks are saved on this device but not yet synced: ' + e.message + ' ');
+    syncSoon(60000);
+  } finally { syncing = false; }
+}
+addEventListener('online', () => syncSoon());
 const LOCAL = {
   start: () => ({ excluded: data('excluded'), marks: data('marks'), bmFolders: data('folders') }),
   getIndex, refreshIndex: () => getIndex(), searchInside,
-  setExcluded: v => put('excluded', v), saveBookmarkFolders: v => put('folders', v),
-  addBookmark: b => put('marks', data('marks').filter(x => x.key !== b.key).concat(b)),
-  deleteBookmark: k => put('marks', data('marks').filter(x => x.key !== k)),
-  moveBookmarks: moves => put('marks', data('marks').map(x => { const m = moves.find(m => m.key === x.key); return m ? { ...x, folder: m.folder } : x; }))
+  setExcluded: v => put('excluded', v),
+  saveBookmarkFolders: v => { put('folders', v); record('saveBookmarkFolders', v); },
+  addBookmark: b => { put('marks', data('marks').filter(x => x.key !== b.key).concat(b)); record('addBookmark', b); },
+  deleteBookmark: k => { put('marks', data('marks').filter(x => x.key !== k)); record('deleteBookmark', k); },
+  moveBookmarks: moves => { put('marks', data('marks').map(x => { const m = moves.find(m => m.key === x.key); return m ? { ...x, folder: m.folder } : x; })); record('moveBookmarks', moves); }
 };
 const call = async (name, arg) => LOCAL[name](arg);
 function server(name, arg, ok, fail) {
@@ -468,6 +595,7 @@ const ICONS = {
   clean: 'M4 4h16M4 20h16M6 9h12M6 12h12M6 15h8', smart: 'M4 5h16M4 9h16M4 13h16v7H4zM12 13v7',
   left: 'M4 6h16M4 10h10M4 14h16M4 18h10', justify: 'M4 6h16M4 10h16M4 14h16M4 18h16',
   chapters: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01', down: 'M12 3v10M8 9l4 4 4-4M4 15v5h16v-5',
+  addfolder: 'M3 6h6l2 2h10v11H3zM12 11v5M9.5 13.5h5',
   addfile: 'M6 3h9l4 4v14H6zM15 3v4h4M12.5 11v6M9.5 14h6',
   inside: 'M13 21H6V3h9l4 4v3M9 9h5M9 13h2M16 13a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM18.2 18.2L21 21',
   drive: 'M14 4h6v6M20 4l-9 9M19 13v7H4V6h7', close: 'M6 6l12 12M18 6L6 18'
@@ -486,8 +614,9 @@ function button(parent, text, sub, fn) {
   b.onclick = fn; return b;
 }
 function panel(name) {
-  $('heading').textContent = { tree: 'Files', results: 'Results', marks: 'Bookmarks', saved: 'Saved offline', device: 'On this device' }[name];
+  $('heading').textContent = { tree: 'Explorer', results: 'Results', marks: 'Bookmarks', saved: 'Saved offline', device: 'On this device' }[name];
   $('modes').hidden = name !== 'results';
+  $('exAdds').hidden = name !== 'tree';
   document.querySelectorAll('.panel').forEach(p => p.hidden = p.id !== name);
   document.querySelectorAll('#side button').forEach(b => b.className = b.dataset.p === name ? 'on' : '');
 }
@@ -553,6 +682,7 @@ function state(id) {
   return f && stamps[id] && f.modified !== stamps[id] ? 'old' : 'ok';
 }
 function folderState(i) {
+  if (!folders[i]) return '';   // the tree on screen is older than the list
   if (!busy.size && !Object.keys(saved).length) return '';
   const list = inFolder(i).filter(fits), s = list.map(f => state(f.id));
   if (s.includes('busy')) return 'busy';
@@ -707,13 +837,13 @@ function showSaved() {
   });
   badges();
 }
-// The Device section: the chosen folder is remembered, with a copy of its PDFs for next time.
+// The Explorer: the chosen folder is remembered, with a copy of its PDFs for next time.
 let device = { name: '', files: [] };
 const picked = new Map(), devOpen = new Set(load('view', {}).devOpen || []);
 const LIMIT = 100 * 1024 * 1024;
 const deviceId = f => 'local_' + f.size + '_' + encodeURIComponent(f.name);
 function drawDevice() {
-  paintTree($('local'), buildDevice); badges();
+  if (folders.length) redrawTree();
 }
 function buildDevice(box) {
   $('addFolder').textContent = device.name ? 'Change folder' : 'Choose folder';
@@ -787,7 +917,7 @@ async function setDevice(name, list) {
   const stay = new Set(list.map(f => f.id)), gone = device.files.filter(f => !stay.has(f.id));
   device = { name, files: list, hub: device.hub, dirs: device.hub ? device.dirs : undefined }; drawDevice();
   await store('device', device);
-  searchDevice();
+  searchDevice(); refreshMarks(); matchMarks();
   for (const f of gone) {
     texts.delete(f.id); await store('txt_' + f.id, null);
     const t = tabs.find(t => t.id === f.id); if (t) closeTab(t);
@@ -914,7 +1044,7 @@ async function useHubFiles(folder) {
     if (first) for (const f of list) await store('dev_' + f.id, null);
     for (const id of changed) { await store('dev_' + id, null); await store('pdf_' + id, null); texts.delete(id); await store('txt_' + id, null); reload(id); }
     if (changed.length) searchDevice();
-  } else { drawDevice(); if ($('q').value.trim()) searchDevice(); }
+  } else { drawDevice(); matchMarks(); if ($('q').value.trim()) searchDevice(); }
   // Folders left open last time are read again.
   devOpen.forEach(askList);
   // A document that was waiting for folder access can open now.
@@ -943,7 +1073,7 @@ async function download(id, name) {
   const copy = await store('pdf_' + id), meta = byId.get(id);
   let data = isLocal(id) ? await deviceData(id) : (copy && (!meta || copy.stamp === meta.modified) ? copy.data : null);
   if (!data) {
-    if (isLocal(id)) throw new Error('Choose the folder again from the Device section.');
+    if (isLocal(id)) throw new Error('Choose the folder again from the Explorer.');
     say('Downloading ' + name + '…');
     data = await fetchPdf(id, true).catch(e => { if (copy) return copy.data; throw e; });
   }
@@ -1013,7 +1143,7 @@ function useIndex(json) {
   const x = JSON.parse(json);
   folders = x.folders.map(([id, name, parent]) => ({ id, name, parent, kids: [], files: [] }));
   folders.forEach((f, i) => { if (i) folders[f.parent].kids.push(i); });
-  const all = x.files.map(([id, name, folder, pdf, modified, size]) => ({ id, name, folder, kind: pdf, pdf: pdf > 0, modified, size }));
+  const all = x.files.map(([id, name, folder, pdf, modified, size, md5]) => ({ id, name, folder, kind: pdf, pdf: pdf > 0, modified, size, md5 }));
   // Only files the built-in viewer can show.
   files = all.filter(f => f.pdf && fits(f));
   byId = new Map(files.map(f => [f.id, f]));
@@ -1022,12 +1152,16 @@ function useIndex(json) {
   tabs = tabs.filter(t => !hidden.has(t.id));
   if (cur && hidden.has(cur.id)) select(tabs[tabs.length - 1] || null); else drawTabs();
   files.forEach(f => folders[f.folder].files.push(f));
-  redrawTree(); showSaved();
+  redrawTree(); showSaved(); refreshMarks(); matchMarks();
   $('refresh').title = 'Read the folder again';
 }
 // Redraw the folder tree without losing your place in it.
 function redrawTree() {
-  if (paintTree($('tree'), box => level(box, 0))) $('tree').scrollTop = scrolls.tree || 0;
+  if (paintTree($('tree'), box => {
+    level(box, 0);
+    [...device.files].sort(order).forEach(x => deviceRow(box, x));
+    if (!folders[0].kids.length && !device.files.length) el('div', box, 'note', 'Add a folder or PDF files with the icons above.');
+  })) $('tree').scrollTop = scrolls.tree || 0;
   badges();
 }
 // Row menu: the ⋮ button on hover with a mouse, press and hold on a touch screen.
@@ -1109,7 +1243,7 @@ const hasFiles = i => folders[i].files.length > 0 || folders[i].kids.some(hasFil
 function level(parent, index) {
   parent.textContent = '';
   const here = folders[index];
-  here.kids.filter(hasFiles).map(i => Object.assign({ i }, folders[i])).sort((a, b) => orderNames(a.name, b.name)).forEach(d => {
+  here.kids.filter(i => !index || hasFiles(i)).map(i => Object.assign({ i }, folders[i])).sort((a, b) => orderNames(a.name, b.name)).forEach(d => {
     const row = el('div', parent, 'row tree-row' + (off.has(d.id) ? ' off' : ''));
     const kids = el('div', parent, 'kids'); kids.hidden = true;
     const name = button(row, d.name, '', () => {
@@ -1123,15 +1257,98 @@ function level(parent, index) {
     name.classList.add('dir'); icon(name, 'folder'); icon(name, 'chev');
     rowMenu(row, d.name, () => [
       ...(off.has(d.id) ? [] : [['Download or save offline…', () => { showMessage(); folderOffline(d.i); }]]),
-      [excludeLabel(off.has(d.id)), () => toggleDrive(d.id)]]);
+      [excludeLabel(off.has(d.id)), () => toggleDrive(d.id)],
+      ...(d.id.indexOf('r:') === 0 ? [['Remove folder from Explorer', () => removeRoot(d.id.slice(2))]] : [])]);
     if (openDirs.has(d.id) && !off.has(d.id)) {
       kids.hidden = false; name.classList.add('open'); name.setAttribute('aria-expanded', true); level(kids, d.i);
     }
   });
   here.files.slice().sort(orderLibrary).forEach(f => fileRow(parent, f));
-  if (!here.kids.some(hasFiles) && !here.files.length) el('div', parent, 'note', 'No viewable documents here.');
+  if (index && !here.kids.some(hasFiles) && !here.files.length) el('div', parent, 'note', 'No viewable documents here.');
 }
 let bm = [], bmFolders = [];
+// ---- Bookmarks follow the PDF: the same name and size, or the same contents under another name. ----
+const prints = load('prints', {});   // fingerprints of files read on this device
+let marksFresh = false, matching = false, matchAgain = false;
+const plainName = n => String(n || '').trim().toLowerCase().replace(/\.pdf$/, '');
+const fileHere = id => byId.get(id) || device.files.find(f => f.id === id) || (saved[id] ? { id, name: saved[id] } : null);
+function sizeOf(f) {
+  const held = picked.get(f.id);
+  return (held && held.size) || f.size || +(/^local_(\d+)_/.exec(f.id) || [])[1] || 0;
+}
+const versionOf = f => sizeOf(f) + ':' + (f.modified || '');
+const printOf = f => f.md5 || (prints[f.id] && prints[f.id].v === versionOf(f) ? prints[f.id].h : '');
+const samePdf = (mark, f) => (mark.s === sizeOf(f) && plainName(mark.n) === plainName(f.name)) || (!!mark.h && mark.h === printOf(f));
+// The file on this device (or in Drive) that a bookmark belongs to.
+function markOf(x) {
+  const id = /^local_([1-9]\d*)_(.*)$/.exec(x.id);
+  return x.file || (id ? { n: x.name, s: +id[1], h: '' } : null);
+}
+function findPdf(x) {
+  const own = fileHere(x.id); if (own) return own;
+  const mark = markOf(x); if (!mark) return null;
+  const match = f => !(f.kind > 1) && samePdf(mark, f);
+  return files.find(match) || device.files.find(match) || null;
+}
+async function printBytes(f) {
+  try {
+    const file = picked.get(f.id) || await store('dev_' + f.id);
+    if (file) return new Uint8Array(await file.arrayBuffer());
+  } catch (e) {}
+  const direct = await fileBytes(f.id); if (direct) return direct;
+  const copy = await store('pdf_' + f.id); return copy ? bytesOf(copy.data) : null;
+}
+// Name, size and contents fingerprint of a PDF, as kept inside its bookmarks.
+async function fingerprint(f) {
+  if (f.kind > 1) return null;   // Word and Google files are converted, so their bytes never match
+  let h = printOf(f), s = sizeOf(f);
+  if (!h && window.SparkMD5) {
+    const bytes = await printBytes(f).catch(() => null);
+    if (bytes) {
+      h = SparkMD5.ArrayBuffer.hash(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+      s = s || bytes.length;
+      prints[f.id] = { v: versionOf(f), h }; keepLocal('prints', prints);
+    }
+  }
+  return s ? { n: f.name, s, h } : null;
+}
+function addPrint(key, info) {
+  const x = bm.find(b => b.key === key);
+  if (!x || !info || (x.file && (x.file.h || !info.h))) return;
+  x.file = info; cacheState(); queue('addBookmark', x);
+}
+// Redraw the list, but never while a box in it is in use.
+function refreshMarks() {
+  const a = document.activeElement;
+  if (!$('marks').contains(a) || !/^(INPUT|SELECT)$/.test(a.tagName)) showMarks(bm);
+}
+async function matchMarks() {
+  if (matching) return void (matchAgain = true);
+  matching = true;
+  try {
+    await savedReady.catch(() => {});
+    // Older bookmarks get their fingerprint, once the list is known to be current.
+    if (marksFresh) for (const x of [...bm]) {
+      const f = !(x.file && x.file.h) && fileHere(x.id);
+      if (f) addPrint(x.key, await fingerprint(f));
+    }
+    // A renamed copy: only files of exactly the same size need to be read.
+    for (const x of bm.filter(x => x.file && x.file.h && !findPdf(x))) {
+      for (const f of [...files, ...device.files]) {
+        if (sizeOf(f) !== x.file.s || printOf(f) || f.kind > 1) continue;
+        await fingerprint(f);
+        if (printOf(f) === x.file.h) break;
+      }
+    }
+    refreshMarks();
+  } finally {
+    matching = false;
+    if (matchAgain) { matchAgain = false; matchMarks(); }
+  }
+}
+// Fetch bookmarks changed on another device.
+function pullMarks() { syncSoon(); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pullMarks(); });
 const openFolders = new Set(load('view', {}).marks || []);
 const leaf = p => p.split('/').pop();
 const parentOf = p => p.split('/').slice(0, -1).join('/');
@@ -1186,18 +1403,28 @@ function markLevel(box, path) {
   const groups = new Map();
   bm.filter(x => (bmFolders.includes(x.folder) ? x.folder : '') === path && hit(x))
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.page - b.page || (a.y || 0) - (b.y || 0))
-    .forEach(x => groups.has(x.id) ? groups.get(x.id).push(x) : groups.set(x.id, [x]));
-  [...groups].sort(([a, x], [b, y]) => order(infoOf(a, x[0].name), infoOf(b, y[0].name))).forEach(([id, list]) => {
+    .forEach(x => {
+      const f = findPdf(x), id = f ? f.id : x.id;
+      if (!groups.has(id)) groups.set(id, { f, name: f ? f.name : x.name, list: [] });
+      groups.get(id).list.push(x);
+    });
+  [...groups].sort(([a, x], [b, y]) => order(infoOf(a, x.name), infoOf(b, y.name))).forEach(([id, { f, name, list }]) => {
     const group = el('div', box, 'group'), head = el('div', group, 'gname');
-    head.dataset.doc = id; head.title = list[0].name;
-    el('span', head, '', list[0].name); el('small', head, '', dated(infoOf(id, list[0].name).modified)); head.prepend(head.lastChild); badge(head, 'file', id);
-    list.forEach(x => bookmarkRow(group, x));
+    head.dataset.doc = id; head.title = name;
+    el('span', head, '', name); el('small', head, '', f || !shown ? dated(infoOf(id, name).modified) : 'Not on this device');
+    head.prepend(head.lastChild); badge(head, 'file', id);
+    list.sort((a, b) => a.page - b.page || (a.y || 0) - (b.y || 0)).forEach(x => bookmarkRow(group, x, f));
   });
 }
 function closeActions() { document.querySelectorAll('.acts').forEach(a => a.textContent = ''); }
-function bookmarkRow(parent, x) {
+function bookmarkRow(parent, x, f) {
   const row = el('div', parent, 'row bmk');
-  const open = button(row, '', '', () => openDoc({ id: x.id, name: x.name, pdf: true }, x));
+  const open = button(row, '', '', () => {
+    // Before the file list has loaded, try the bookmark's own file.
+    const to = f || (!shown && x);
+    if (to) return openDoc({ id: to.id, name: to.name, pdf: true }, x);
+    showMessage(); say('This PDF is not on this device. Add it, or choose the folder that holds it, in the Explorer.');
+  });
   el('span', open, 'label', x.label); el('span', open, 'pno', 'p. ' + x.page);
   open.title = x.label + ', page ' + x.page;
   const dots = el('button', row, '', '⋮'); dots.setAttribute('aria-label', 'Actions for ' + x.label);
@@ -1339,7 +1566,7 @@ function select(t) {
   };
   if (isLocal(t.id)) return deviceData(t.id).then(data => {
     if (data) { keepOpened(t.id); return show(data); }
-    t.loading = false; if (device.hub) askHub('access'); say(device.hub ? 'Could not read this file yet. If an “Allow access” button appears at the bottom, tap it, then open it again.' : 'This file has not been opened here before. Choose the folder (or add the file) again in the Device section.');
+    t.loading = false; if (device.hub) askHub('access'); say(device.hub ? 'Could not read this file yet. If an “Allow access” button appears at the bottom, tap it, then open it again.' : 'This file has not been opened here before. Choose the folder (or add the file) again in the Explorer.');
   });
   store('pdf_' + t.id).then(saved => {
     if (saved && (!stamp || saved.stamp === stamp)) return show(saved.data);
@@ -1919,6 +2146,7 @@ document.querySelectorAll('#side button[data-p]').forEach(b => {
     const shut = document.body.classList.contains('nosb');
     if (!shut && b.classList.contains('on')) return sidebar(false);
     panel(b.dataset.p); if (shut) sidebar(true);
+    if (b.dataset.p === 'marks') pullMarks();
   };
 });
 icon($('refresh'), 'refresh'); icon($('go'), 'results');
@@ -2054,7 +2282,7 @@ function searchDevice() {
     await savedReady.catch(() => {});
     if (mine !== devRun || (!device.files.length && !device.hub)) return;
     const words = filterWords(), inside = !!$('mode').value && !startsMode();
-    el('h3', box, 'group', 'On this device');
+    el('h3', box, 'group', 'Added files');
     if (device.hub) hubFind(el('div', box));
     const status = el('div', box, 'note'), list = el('div', box);
     let found = 0, unopened = 0, unread = 0, blank = 0, done = 0;
@@ -2166,13 +2394,13 @@ document.addEventListener('keydown', e => {
   if (text) getSelection().selectAllChildren(text); else getSelection().removeAllRanges();
 });
 $('allow').onclick = async () => {
-  try {
-    if (!root) { root = await showDirectoryPicker({ id: 'library', mode: 'read' }); await rootStore(root); }
-    else if (await root.requestPermission({ mode: 'read' }) !== 'granted') return;
-  } catch (e) { if (e.name !== 'AbortError') say(e.message); return; }
-  say(''); loadIndex();
+  const r = pending[0]; if (!r) return;
+  try { if (await r.handle.requestPermission({ mode: 'read' }) !== 'granted') return; }
+  catch (e) { return say(e.message); }
+  say(''); rescan();
 };
-$('addFolder').onclick = () => $('pickFolder').click();
+$('addRoot').onclick = addRoot;
+if (!window.showDirectoryPicker) $('addRoot').hidden = true;
 $('pickFiles').onchange = e => addLocal(e.target, false);
 $('pickFolder').onchange = e => addLocal(e.target, true);
 if (!('webkitdirectory' in $('pickFolder'))) $('addFolder').hidden = true;
@@ -2213,6 +2441,10 @@ $('mark').onclick = () => {
     page: cur.page, top: cur.top, y: cur.y, x: cur.x, folder: '', label: 'Page ' + cur.page };
   const put = () => { showMarks(bm.filter(x => x.key !== b.key).concat({ ...b })); queue('addBookmark', b); };
   put(); say('Bookmark saved. Rename it or choose a folder if you like.');
+  fingerprint(fileHere(b.id) || { id: b.id, name: b.name }).then(info => {
+    if (!info) return;
+    b.file = info; addPrint(b.key, info); refreshMarks();
+  });
   const form = $('markForm'); form.textContent = '';
   const box = el('input', form); box.value = b.label; box.setAttribute('aria-label', 'Bookmark name');
   const where = folderSelect(form, '');
@@ -2308,7 +2540,7 @@ if (was.mode !== undefined) {
   $('mode').value = was.mode;
   document.querySelectorAll('#modes button').forEach(x => x.classList.toggle('on', x.dataset.m === was.mode));
 }
-if (was.panel) panel(was.panel);
+if (was.panel) panel(was.panel === 'device' ? 'tree' : was.panel);
 // Reopen the document you were reading, from the copy on this device when there is one.
 savedReady.catch(() => {}).then(() => {
   askHub('files');
@@ -2323,6 +2555,7 @@ off = new Set(kept.excluded || []); bmFolders = kept.bmFolders || []; bm = kept.
 call('start').then(s => {
   const before = [...off].sort().join();
   off = new Set(s.excluded); bmFolders = s.bmFolders || []; bm = s.marks || []; replay(); showMarks(bm);
+  matchMarks(); syncSoon();
   // Redraw only if the unticked folders really differ, so the tree does not rebuild on every start.
   if (shown && [...off].sort().join() !== before) redrawTree();
 }, e => { say('Could not load bookmarks: ' + e.message); })
@@ -2331,9 +2564,22 @@ call('start').then(s => {
 </script>
 <script>
 addEventListener('keydown', e => {
+
   const m = /^Numpad([0-9])$/.exec(e.code);
   if (m && parent !== window && parent.hubKey && !e.target.closest('input, textarea, select')) { e.preventDefault(); parent.hubKey(Number(m[1])); }
 }, true);
+let from = null;
+const mid = t => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+const apart = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+addEventListener('touchstart', e => { from = e.touches.length === 2 ? { m: mid(e.touches), gap: apart(e.touches) } : null; }, { capture: true, passive: true });
+addEventListener('touchmove', e => {
+  if (!from || e.touches.length !== 2) return;
+  if (Math.abs(apart(e.touches) - from.gap) > 40) return void (from = null);
+  const [x, y] = mid(e.touches), dx = x - from.m[0];
+  if (Math.abs(dx) > 80 && Math.abs(dx) > 2 * Math.abs(y - from.m[1])) {
+    from = null; if (parent !== window && parent.hubSwipe) parent.hubSwipe(dx < 0 ? 1 : -1);
+  }
+}, { capture: true, passive: true });
 </script>
 </body>
 </html>
