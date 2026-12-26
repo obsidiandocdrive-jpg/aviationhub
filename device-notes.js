@@ -223,14 +223,6 @@ if (was.panel === 'notes') openPanel();
 soon(); repaintSoon();
 })();
 // ---- Zoom bar: faded until the mouse is on it or it is touched. ----
-(() => {
-  const bar = document.getElementById('float'); let timer = 0;
-  bar.addEventListener('pointerdown', e => {
-    if (e.pointerType === 'mouse') return;
-    bar.classList.add('lit'); clearTimeout(timer);
-    timer = setTimeout(() => bar.classList.remove('lit'), 2500);
-  });
-})();
 // ---- Reading themes, in the reader's ⋮ menu. ----
 (() => {
   const menu = document.getElementById('menu'), last = [...menu.querySelectorAll('h3')].pop();
@@ -297,10 +289,9 @@ body:is([data-theme=dark],[data-theme=black]) #view :is(.an,.hl){opacity:.4}`;
 #total{display:inline!important;font-size:12px}
 #readLine{flex:none;height:3px;background:var(--line)}#readLine i{display:block;height:100%;width:0;background:#0b57d0}
 body:is([data-theme=dark],[data-theme=black]) #readLine i{background:#8ab4f8}
-#prog{position:absolute;left:50%;bottom:68px;transform:translateX(-50%);z-index:2;width:min(360px,calc(100% - 32px));padding:6px 14px;border-radius:18px;background:#1f2d38ee;color:#fff;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;opacity:.3;transition:opacity .3s}
+#prog{position:absolute;left:50%;bottom:68px;transform:translateX(-50%);z-index:2;width:min(360px,calc(100% - 32px));padding:6px 14px;border-radius:18px;background:#1f2d38ee;color:#fff;text-align:center;font-size:12px;font-variant-numeric:tabular-nums;opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
 #prog input{display:block;width:100%;height:24px;margin:0;padding:0;border:0;background:none;accent-color:#8ab4f8;cursor:pointer;touch-action:none}
-@media(hover:hover){#prog:hover{opacity:1}}
-#prog.lit,#prog:has(:focus-visible){opacity:1}
+#prog.show{opacity:1;visibility:visible}
 body:is([data-theme=dark],[data-theme=black]) #prog{background:#3a3a3aee;border:1px solid #fff8}
 body.reading #view{padding-bottom:130px}`;
   const line = document.createElement('div'), fill = document.createElement('i');
@@ -308,7 +299,7 @@ body.reading #view{padding-bottom:130px}`;
   const box = document.createElement('div'), label = document.createElement('div'), slider = document.createElement('input');
   box.id = 'prog'; slider.type = 'range'; slider.min = 1; slider.step = 1; slider.setAttribute('aria-label', 'Go to page');
   box.append(label, slider); main.append(box);
-  let dragging = false, timer = 0, frame = 0;
+  let dragging = false, frame = 0;
   function update() {
     frame = 0;
     const off = float.hidden || !cur || !cur.doc;
@@ -327,10 +318,27 @@ body.reading #view{padding-bottom:130px}`;
   new MutationObserver(soon).observe(float, { attributes: true, attributeFilter: ['hidden'] });
   new ResizeObserver(soon).observe(view);
   slider.oninput = () => { move(+slider.value); soon(); };
-  // Solid while touched, then faded again.
-  const rest = () => { dragging = false; clearTimeout(timer); timer = setTimeout(() => box.classList.remove('lit'), 2500); };
-  box.addEventListener('pointerdown', e => { dragging = true; clearTimeout(timer); if (e.pointerType !== 'mouse') box.classList.add('lit'); });
-  addEventListener('pointerup', () => { if (dragging) rest(); });
-  addEventListener('pointercancel', () => { if (dragging) rest(); });
+  // Hidden until the zoom bar is pointed at or touched.
+  let hide = 0, swallow = false;
+  const hovering = () => matchMedia('(hover:hover)').matches && (float.matches(':hover') || box.matches(':hover'));
+  const show = () => { clearTimeout(hide); box.classList.add('show'); float.classList.add('lit'); };
+  const later = () => {
+    clearTimeout(hide);
+    hide = setTimeout(() => { if (dragging || hovering()) return; box.classList.remove('show'); float.classList.remove('lit'); }, 3000);
+  };
+  // On touch screens the first tap only reveals the controls.
+  float.addEventListener('pointerdown', e => { swallow = e.pointerType !== 'mouse' && !box.classList.contains('show'); }, true);
+  float.addEventListener('click', e => { if (swallow) { swallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
+  [float, box].forEach(part => {
+    part.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(); });
+    part.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') later(); });
+    part.addEventListener('pointerdown', () => { show(); later(); });
+    part.addEventListener('focusin', e => { if (e.target.matches(':focus-visible')) show(); });
+    part.addEventListener('focusout', later);
+  });
+  box.addEventListener('pointerdown', () => dragging = true);
+  const release = () => { dragging = false; if (box.classList.contains('show')) later(); };
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
   soon();
 })();
