@@ -19,12 +19,13 @@
   function answer(win) {
     if (win.closed) return last.delete(win);
     const { q, mode, sort, desc } = last.get(win), phrase = clean(q.replace(/"/g, ''));
-    const words = mode === 'exact' || /^".+"$/.test(q) ? [phrase] : phrase.split(' ');
+    const starts = mode === 'starts';   // file name begins with the text, from the first character
+    const words = starts || mode === 'exact' || /^".+"$/.test(q) ? [phrase] : phrase.split(' ');
     if (!flat) flat = data.flatMap(([path, names]) => names.map(n => { const [name, time] = Array.isArray(n) ? n : [n, 0]; return [clean(name), name, path, clean(path), time]; }));
     const found = [];
     for (const [low, name, path, lowPath, time] of flat) {
       const text = mode === 'path' ? low + ' ' + lowPath : low;
-      if (!words.every(w => text.includes(w))) continue;
+      if (starts ? !text.startsWith(phrase) : !words.every(w => text.includes(w))) continue;
       found.push([path, name, time]);
     }
     // Sort every match before cutting the list to the first 200.
