@@ -2733,5 +2733,61 @@ addEventListener('touchmove', e => {
 }, { capture: true, passive: true });
 </script>
 <script src="device-notes.js"></script>  
+<style>
+#act{position:fixed;z-index:30;display:flex;align-items:center;justify-content:center;width:17px;height:17px;min-height:0;padding:0;border-radius:10px;border:1px solid #D9DEE5;background:#fff;box-shadow:0 1px 3px #0004}
+#act svg{display:block;width:11px;height:11px;fill:none;stroke-width:3}
+#act .arc{transform-origin:12px 12px;animation:spin 1.6s linear infinite}
+#act.wait{background:#FFF4C2;border-color:#F2DE8A}#act.err{background:#FADBDB;border-color:#F0B4B4}#act.ok{background:#DCF5E3;border-color:#B7E4C4}
+#actpan{position:fixed;left:8px;z-index:30;width:min(360px,calc(100vw - 16px));max-height:55vh;overflow:auto;padding:8px 0;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003}
+#actpan button{margin:4px 6px 0 0}
+@media(prefers-reduced-motion:reduce){#act .arc{animation-duration:4s}}
+</style>
+<script>
+// Status messages sit behind a small ring on the menu button. Tap it to read them.
+(() => {
+  const ring = el('button', document.body), pan = el('div', document.body), msg = $('msg');
+  ring.id = 'act'; ring.type = 'button'; pan.id = 'actpan'; ring.hidden = pan.hidden = true;
+  pan.setAttribute('role', 'status');
+  pan.append(msg, $('jobs'), $('sync'));
+  let hide = 0, last = '', peek = false;
+  const ICON = {
+    run: '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#D9DEE5" stroke-width="3"/><circle class="arc" cx="12" cy="12" r="9" fill="none" stroke="#1F3A5F" stroke-width="3" stroke-linecap="round" stroke-dasharray="14 43"/></svg>',
+    wait: '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#E0A800" stroke-width="3"/><circle cx="12" cy="12" r="2.6" fill="#E0A800"/></svg>',
+    err: '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#C62828" stroke-width="3"/><path d="M12 7v6.5M12 16.6v.4" stroke="#C62828" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    ok: '<svg viewBox="0 0 24 24" width="11" height="11" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="#2E9E5B" stroke-width="3"/><path d="M7.8 12.4l3 3 5.4-6" stroke="#2E9E5B" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  };
+  function place() {
+    const b = [$('burger'), $('peek')].find(x => x.getClientRects().length);
+    const r = b ? b.getBoundingClientRect() : { left: 8, top: 8, bottom: 40 };
+    // Top right corner of the menu button, as in Inspection Master.
+    ring.style.left = Math.max(4, Math.round(r.right - 11)) + 'px'; ring.style.top = Math.max(4, Math.round(r.top - 6)) + 'px';
+    pan.style.top = r.bottom + 4 + 'px';
+  }
+  function update() {
+    const text = pan.textContent.trim(), asks = msg.querySelector('button, a');
+    clearTimeout(hide); place();
+    if (!text) { ring.hidden = pan.hidden = true; last = ''; return; }
+    const state = /fail|error|could not|couldn't|cannot|denied|not yet|did not|no reply/i.test(text) ? 'err'
+      : asks ? 'wait' : $('jobs').childElementCount || text.includes('…') ? 'run' : 'ok';
+    if (ring.className !== state || !ring.firstChild) ring.innerHTML = ICON[state];
+    ring.hidden = false; ring.className = state;
+    ring.title = text; ring.setAttribute('aria-label', 'Status: ' + text);
+    const said = msg.textContent;
+    if (said !== last) {
+      last = said;
+      // Questions open by themselves; search match counts show for a moment.
+      if (asks) pan.hidden = false;
+      else if (/match/i.test(said)) { pan.hidden = false; peek = true; }
+    }
+    if (state === 'ok') hide = setTimeout(() => { ring.hidden = pan.hidden = true; peek = false; }, peek ? 3000 : 6000);
+  }
+  ring.onclick = () => { place(); peek = false; pan.hidden = !pan.hidden; };
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('#act, #actpan')) pan.hidden = true; });
+  document.addEventListener('click', () => setTimeout(place, 300), true);
+  addEventListener('resize', place);
+  new MutationObserver(update).observe(pan, { childList: true, subtree: true, characterData: true });
+  update();
+})();
+</script>
 </body>
 </html>
