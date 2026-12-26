@@ -31,6 +31,10 @@ document.head.appendChild(document.createElement('style')).textContent = `
 .pill.running{background:#c2e7ff}.pill.retrying{background:#fff4c2}.pill.failed{background:#fadbdb}.pill.done{background:#dcf5e3}
 .aacts{display:flex;gap:6px;justify-content:flex-end}.aacts button{font-size:12px;padding:4px 10px}
 .anone{padding:18px 14px;color:var(--mute)}
+.abar{grid-column:1/-1;height:3px;overflow:hidden;border-radius:2px;background:var(--line)}.abar i{display:block;height:100%;background:#0b57d0}
+body:is([data-theme=dark],[data-theme=black]) .abar i{background:#8ab4f8}
+.abar.unsure i{width:30%;animation:aslide 1.5s linear infinite}@keyframes aslide{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
+@media(prefers-reduced-motion:reduce){.abar.unsure i{animation:none;width:100%;opacity:.45}}
 .ahead .ib{display:flex;align-items:center;justify-content:center;width:40px;height:40px;padding:0;border-radius:50%}.ahead .ib .ic{color:var(--ink)}
 #side [data-p=activity]{position:relative}#side [data-p=activity].open{color:#0b57d0}#side [data-p=activity].open .ic{background:#0b57d0;color:#fff}
 #abadge{position:absolute;top:0;right:8px;min-width:18px;border-radius:9px;padding:0 5px;font:600 11px/18px system-ui;background:#0b57d0;color:#fff}
@@ -57,6 +61,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') openPage(fal
 function add(type, f, group) {
   if (jobs.some(j => j.type === type && j.file.id === f.id && active(j))) return;
   jobs = jobs.filter(j => !(j.type === type && j.file.id === f.id && j.status === 'failed'));
+  if (!jobs.some(active)) batchStart = Date.now();
   jobs.push({ key: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), type, group: group || '',
     file: { id: f.id, name: f.name, modified: f.modified || (byId.get(f.id) || {}).modified || '', path: f.path }, status: 'queued', tries: 0, error: '', due: 0, at: Date.now() });
   save(); changed(); pump_();
@@ -111,6 +116,7 @@ async function ocrJob(j) {
     let done = 0;
     for (const n of todo) {
       if (paused || !jobs.includes(j)) throw Object.assign(new Error(''), { paused: true });
+      j.pct = Math.round(done / todo.length * 100);
       j.note = 'Reading scanned page ' + (done + 1) + ' of ' + todo.length; changed();
       const page = await doc.getPage(n), one = page.getViewport({ scale: 1 });
       const view = page.getViewport({ scale: Math.min(1800 / one.width, Math.sqrt(6e6 / (one.width * one.height))) });
@@ -169,7 +175,7 @@ async function pump_() {
     if (next.length) timer = setTimeout(pump_, Math.max(100, Math.min(...next) - now));
     return;
   }
-  working = true; j.status = 'running'; j.tries++; busy.add(j.file.id); badges(); changed();
+  working = true; j.status = 'running'; j.tries++; j.pct = null; busy.add(j.file.id); badges(); changed();
   try { await attempt(j); j.status = 'done'; j.error = ''; }
   catch (err) {
     const e = explain(err), wait = RETRY_AFTER[j.tries - 1];
@@ -242,6 +248,17 @@ $('offline').onclick = () => {
   if (j) j.reload = s === 'old';
 };
 
+// ---- Saving highlights and comments shows as a background process ----
+const via = typeof remote === 'function' ? 'remote' : 'call';   // Device Explorer or Library
+const sendBefore = window[via];
+window[via] = (name, arg, ...rest) => {
+  if (name !== 'saveNotes') return sendBefore(name, arg, ...rest);
+  const line = el('div', $('jobs'), '', 'Saving highlights and comments: ' + arg.n);
+  return sendBefore(name, arg, ...rest)
+    .catch(e => { line.dataset.failed = '1'; throw e; })
+    .finally(() => line.remove());
+};
+
 // ---- Background processes: the progress lines the app already writes ----
 const lines = new Map();
 function watch() {
@@ -252,7 +269,7 @@ function watch() {
     if (!p) { p = { at: Date.now(), node }; lines.set(node, p); procs.push(p); if (procs.length > 50) procs.shift(); }
     p.text = (node.querySelector('span') || node).textContent.trim();
   });
-  lines.forEach((p, node) => { if (node.parentNode !== box) { p.ended = Date.now(); lines.delete(node); } });
+  lines.forEach((p, node) => { if (node.parentNode !== box) { p.ended = Date.now(); p.failed = node.dataset.failed; lines.delete(node); } });
   changed();
 }
 new MutationObserver(watch).observe($('jobs'), { childList: true, subtree: true, characterData: true });
@@ -275,6 +292,35 @@ function processRow(t, name, detail, status, at, retryFn) {
   el('span', r, '', 'Process'); el('span', r, 'pill ' + status, LABEL[status]); el('span', r, '', at ? clock(at) : '');
   const acts = el('div', r, 'aacts'); if (retryFn) button_(acts, 'Retry now', retryFn);
 }
+// ---- Progress strip, like the reading line under the toolbar ----
+let batchStart = Date.now();
+const percentIn = text => {
+  const p = /(\d+)%/.exec(text), of = /(\d+) of (\d+)/.exec(text);
+  return p ? +p[1] : of && +of[2] ? Math.round(of[1] / of[2] * 100) : null;
+};
+function strip(row, pct, label) {
+  const bar = el('div', row, pct === null ? 'abar unsure' : 'abar'), fill = el('i', bar);
+  bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-label', label);
+  if (pct === null) fill.style.animationDelay = -(Date.now() % 1500) + 'ms';   // does not restart on redraw
+  else { fill.style.width = Math.min(100, pct) + '%'; bar.setAttribute('aria-valuenow', pct); }
+}
+function jobRow(t, j) {
+    const r = el('div', t, 'arow'), name = el('div', r, 'name', j.file.name);
+    if (j.group) el('small', name, '', 'From folder ' + j.group);
+    if (j.note) el('small', name, '', j.note);
+    if (j.error) el('small', name, 'bad', j.error + (j.status === 'retrying' ? ' Retry ' + j.tries + ' of 3.' : ''));
+    el('span', r, '', { save: 'Offline save', folder: 'Folder copy', download: 'Download', ocr: 'OCR' }[j.type]);
+    el('span', r, 'pill ' + j.status, j.status === 'done' && j.type === 'download' ? 'Sent to browser' : LABEL[j.status]);
+    el('span', r, '', clock(j.at));
+    const acts = el('div', r, 'aacts');
+    if (j.status === 'failed') button_(acts, 'Retry', () => retry([j]));
+    if (j.status === 'done' && j.type === 'download') button_(acts, 'Save again', () => retry([j]));
+    if (j.status !== 'running' || j.type === 'ocr') button_(acts, active(j) ? 'Cancel' : 'Remove', () => { jobs = jobs.filter(x => x !== j); save(); draw_(); pump_(); });
+    if (j.status === 'running') {
+      const line = procs.find(p => !p.ended && p.text.startsWith(j.file.name));
+      strip(r, j.pct ?? (line ? percentIn(line.text) : null), j.file.name);
+    }
+}
 function draw_() {
   const count = s => jobs.filter(j => s === 'active' ? active(j) : j.status === s).length;
   const n = count('active'), bad = count('failed');
@@ -293,29 +339,32 @@ function draw_() {
   [['all', 'All transfers', jobs.length], ['active', 'In progress', n], ['failed', 'Failed', bad], ['done', 'Completed', count('done')]].forEach(([k, label, v]) => {
     const b = button_(sum, label, () => { filter = k; draw_(); }); el('b', b, '', String(v)); b.setAttribute('aria-pressed', filter === k);
   });
+  // What is running now comes first, whichever filter is chosen.
+  const running = jobs.filter(j => j.status === 'running');
+  const work = procs.filter(x => !x.ended && !running.some(j => x.text.startsWith(j.file.name)));
+  if (n || work.length) {
+    el('h3', inner, '', 'Running now');
+    const top = el('div', inner, 'atable');
+    const batch = jobs.filter(j => active(j) || j.at >= batchStart), over = batch.filter(j => !active(j)).length;
+    if (batch.length > 1 && n) {
+      const r = el('div', top, 'arow'); el('div', r, 'name', 'Queue: ' + over + ' of ' + batch.length + ' finished' + (paused ? ' (paused)' : ''));
+      strip(r, Math.round(over / batch.length * 100), 'Queue progress');
+    }
+    running.forEach(j => jobRow(top, j));
+    work.forEach(x => { processRow(top, x.text, 'Started ' + clock(x.at), 'running', x.at); strip(top.lastChild, percentIn(x.text), x.text); });
+    if (!top.childElementCount) el('div', top, 'anone', paused ? 'The queue is paused.' : 'Waiting to start the next item.');
+  }
   el('h3', inner, '', 'Downloads, offline saves and OCR');
   const t = table(['File', 'Type', 'Status', 'Updated', '']);
-  const shown = jobs.filter(j => filter === 'all' || (filter === 'active' ? active(j) : j.status === filter));
-  if (!shown.length) el('div', t, 'anone', 'Nothing here. Downloads and offline saves appear when you start them.');
-  shown.forEach(j => {
-    const r = el('div', t, 'arow'), name = el('div', r, 'name', j.file.name);
-    if (j.group) el('small', name, '', 'From folder ' + j.group);
-    if (j.note) el('small', name, '', j.note);
-    if (j.error) el('small', name, 'bad', j.error + (j.status === 'retrying' ? ' Retry ' + j.tries + ' of 3.' : ''));
-    el('span', r, '', { save: 'Offline save', folder: 'Folder copy', download: 'Download', ocr: 'OCR' }[j.type]);
-    el('span', r, 'pill ' + j.status, j.status === 'done' && j.type === 'download' ? 'Sent to browser' : LABEL[j.status]);
-    el('span', r, '', clock(j.at));
-    const acts = el('div', r, 'aacts');
-    if (j.status === 'failed') button_(acts, 'Retry', () => retry([j]));
-    if (j.status === 'done' && j.type === 'download') button_(acts, 'Save again', () => retry([j]));
-    if (j.status !== 'running' || j.type === 'ocr') button_(acts, active(j) ? 'Cancel' : 'Remove', () => { jobs = jobs.filter(x => x !== j); save(); draw_(); pump_(); });
-  });
+  const shown = jobs.filter(j => filter === 'all' || (filter === 'active' ? active(j) : j.status === filter)).filter(j => j.status !== 'running');
+  if (!shown.length) el('div', t, 'anone', running.length ? 'Nothing else in this list.' : 'Nothing here. Downloads and offline saves appear when you start them.');
+  shown.forEach(j => jobRow(t, j));
   el('h3', inner, '', 'Background processes');
   const p = table(['Process', 'Type', 'Status', 'Updated', '']);
   if (outbox.length) processRow(p, 'Account changes', outbox.length + ' waiting. ' + syncError, syncError ? 'failed' : 'running', 0, syncError && (() => { syncError = ''; pump(); }));
   if (typeof syncBox !== 'undefined' && syncBox.length) processRow(p, 'Bookmark sync', syncBox.length + ' change(s) waiting to sync.', $('sync').textContent ? 'failed' : 'running', 0, () => { peer = null; if (frame) frame.remove(); frame = null; syncMarks(); });
-  procs.forEach(x => processRow(p, x.text || 'Background task', 'Started ' + clock(x.at), x.ended ? 'done' : 'running', x.ended || x.at));
-  if (p.children.length === 1) el('div', p, 'anone', 'No background processes right now.');
+  procs.filter(x => x.ended).forEach(x => processRow(p, x.text || 'Background task', 'Started ' + clock(x.at), x.failed ? 'failed' : x.ended ? 'done' : 'running', x.ended || x.at));
+  if (p.children.length === 1) el('div', p, 'anone', 'No finished processes yet.');
 }
 watch(); draw_();
 })();
