@@ -342,3 +342,50 @@ body.reading #view{padding-bottom:130px}`;
   addEventListener('pointercancel', release);
   soon();
 })();
+// ---- Phones: a search icon that opens a search row below the toolbar. ----
+(() => {
+  const by = id => document.getElementById(id), phone = matchMedia('(max-width:600px)');
+  const input = by('find'), prev = by('findPrev'), next = by('findGo'), msg = by('msg'), tools = by('tools');
+  document.head.appendChild(document.createElement('style')).textContent = `
+#findRow{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}
+#findRow #find{flex:1;width:0;min-width:0;min-height:40px}
+#findRow button{min-width:40px;height:40px;padding:0;border:0;background:none;flex:none}
+#findCount{flex-basis:100%;padding:0 12px;font-size:12px;color:var(--mute)}#findCount:empty{display:none}
+#findOpen{margin-left:auto;border:0;background:none;min-width:38px;display:flex;align-items:center;justify-content:center;flex:none}
+#findOpen:not([hidden])~#star{margin-left:0}
+body.counting #msg{display:none}
+@media(max-width:600px){#tools #page{width:56px}}`;
+  const open = document.createElement('button'), row = document.createElement('div'), shut = document.createElement('button'), count = document.createElement('div');
+  open.id = 'findOpen'; open.title = 'Search this document'; open.setAttribute('aria-label', open.title); icon(open, 'results');
+  row.id = 'findRow'; row.hidden = true; count.id = 'findCount'; count.setAttribute('role', 'status');
+  shut.textContent = '✕'; shut.setAttribute('aria-label', 'Close search');
+  tools.after(row); by('star').before(open);
+  input.type = 'search'; input.enterKeyHint = 'search';
+  const show = on => {
+    row.hidden = !on; open.setAttribute('aria-expanded', on);
+    if (!on) { count.textContent = ''; document.body.classList.remove('counting'); }
+  };
+  function arrange() {
+    show(false);
+    if (phone.matches) row.append(input, prev, next, shut, count);
+    else by('star').before(input, prev, next);
+    open.hidden = !phone.matches;
+  }
+  const clear = () => { input.value = ''; input.dispatchEvent(new Event('input')); show(false); };
+  open.onclick = () => { if (row.hidden) { show(true); input.focus(); } else clear(); };
+  shut.onclick = clear;
+  // The match count appears inside the search row.
+  new MutationObserver(() => {
+    const found = !row.hidden && /^(Searching|Page \d+, match|No match)/.test(msg.textContent);
+    count.textContent = found ? msg.textContent : '';
+    document.body.classList.toggle('counting', found);
+  }).observe(msg, { childList: true });
+  // Another document: close the row.
+  let last = '';
+  new MutationObserver(() => {
+    const id = cur ? cur.id : '';
+    if (id !== last) { last = id; show(false); }
+  }).observe(by('doc'), { childList: true });
+  phone.addEventListener('change', arrange);
+  arrange();
+})();
