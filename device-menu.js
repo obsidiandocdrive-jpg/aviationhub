@@ -132,5 +132,15 @@ if (window.top !== window) {
   const tell = () => { const open = pages.length > 0; if (open !== told) window.top.postMessage({ zoomState: told = open }, HUB_URL); };
   new MutationObserver(tell).observe($('view'), { childList: true }); tell();
 }
+// OCR all: in the reader's menu and beside Download all.
+const ocrAll = () => {
+  const list = everything().filter(f => !(kinds.get(f.id) > 1));
+  if (!window.queueOcr || !list.length) return say('There are no PDFs to read yet.');
+  if (confirm('Run OCR on ' + list.length + ' PDFs? Only scanned pages without text are read, in this browser. A large library can take hours, and the app must stay open.')) queueOcr(list);
+};
+menuItem(allItem, 'ocrAll', 'OCR all', 'm_ocr', ocrAll);
+const ocrBtn = el('button', document.querySelector('aside'));
+ocrBtn.id = 'ocrBtn'; ocrBtn.title = 'Run OCR on all'; ocrBtn.setAttribute('aria-label', ocrBtn.title); icon(ocrBtn, 'm_ocr'); ocrBtn.onclick = ocrAll;
+el('style', document.head, '', '#ocrBtn{position:absolute;top:8px;right:52px;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:none;display:flex;align-items:center;justify-content:center}#ocrBtn:hover{background:#8ab4f833}aside:has(#tree[hidden]) #ocrBtn{display:none}');
 el('style', document.head, '', 'aside{position:relative}@media(max-width:760px){aside{position:absolute}}#allBtn{position:absolute;top:8px;right:10px;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:none;display:flex;align-items:center;justify-content:center}#allBtn:hover{background:#8ab4f833}aside:has(#tree[hidden]) #allBtn{display:none}');
 })();
