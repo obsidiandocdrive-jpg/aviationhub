@@ -426,7 +426,7 @@ function noteRow(parent, r, x) {
 }
 function noteLevel(parent, path, folders, shownItems) {
   folders.filter(p => upOf(p) === path).forEach(p => {
-    const shut = !openNotes.has(p);
+    const shut = !filterWords().length && !openNotes.has(p);
     const kids = folderRow(parent, p, shut, () => { shut ? openNotes.add(p) : openNotes.delete(p); keepOpen(); list(); }, () => [
       ['New subfolder', () => askName('New subfolder of ' + lastOf(p), '', 'Create', name => { openNotes.add(p); addNoteFolder(p, name); })],
       ['Rename folder', () => askName('Rename folder', lastOf(p), 'Rename', name => {
@@ -451,7 +451,7 @@ function list() {
   [['hl', 'Highlights'], ['cm', 'Comments']].forEach(([k, label]) => el('button', tabs, tab === k ? 'on' : '', label).onclick = () => { tab = k; pickedNotes = null; list(); });
   if (problem) el('div', box, 'note', problem);
   const shownItems = Object.values(db).filter(r => r.id !== FOLDERS).sort((a, b) => a.n.localeCompare(b.n))
-    .map(r => [r, r.items.filter(x => !x.del && (tab === 'hl' || x.note)).sort((a, b) => a.p - b.p)]).filter(([, items]) => items.length);
+    .map(r => [r, r.items.filter(x => !x.del && (tab === 'hl' || x.note) && passes([r.n, x.text, x.note, x.folder].join(' '))).sort((a, b) => a.p - b.p)]).filter(([, items]) => items.length);
   const all = shownItems.flatMap(([, items]) => items);
   if (pickedNotes) pickedNotes.forEach(x => { if (!all.includes(x)) pickedNotes.delete(x); });
   toolbar(box, pickedNotes, all,
@@ -463,6 +463,8 @@ function list() {
   if (!all.length) el('div', box, 'note', tab === 'hl' ? 'Select text in a PDF to highlight it.' : 'Tap a highlight and choose Comment.');
 }
 function refresh() { paintNotes(); if (!box.hidden) list(); }
+// The search box at the top filters this list too.
+$('q').addEventListener('input', () => setTimeout(() => { if (!box.hidden) list(); }, 250));
 // ---- One file per PDF in your Drive, in the folder "Library notes". ----
 const ask = (name, arg) => typeof remote === 'function' ? connect().then(() => remote(name, arg)) : call(name, arg);
 function merge(doc) {
