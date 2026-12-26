@@ -131,12 +131,23 @@ function send(win) {
   win.postMessage({ hubFiles: folder ? { name: folder.name, files, dirs: hubDirs, listed: hubListed } : null }, askers.get(win));
 }
 const sendAll = () => [...askers.keys()].forEach(send);
+// During a long scan the list goes out at most every 3 seconds, so the library is not kept busy.
+let sentAt = 0, later = 0;
+const asked = new Set();   // folders the library is waiting for
+function publish(atOnce) {
+  clearTimeout(later);
+  const wait = atOnce ? 0 : sentAt + 3000 - Date.now();
+  if (wait > 0) later = setTimeout(publish, wait, true);
+  else { sentAt = Date.now(); sendAll(); }
+}
 const order = (a, b) => (a.path + '/' + a.file.name).localeCompare(b.path + '/' + b.file.name);
 // The library asks for a folder when you open it.
 addEventListener('message', e => {
   const path = e.data && e.data.hubList;
   if (typeof path !== 'string' || !askers.has(e.source) || e.origin !== askers.get(e.source)) return;
-  wanted.add(path); scan();
+  wanted.add(path);
+  if (cache.has(path)) publish(true); else asked.add(path);   // already read: send now
+  scan();
 });
 // One scan at a time.
 function scan() { return scanLine = scanLine.then(readWanted, readWanted); }
@@ -185,7 +196,12 @@ async function readWanted() {
   const t = tree();
   t.out.sort(order);
   const now = JSON.stringify([t.listed, t.dirs, t.out.map(f => [f.path, f.file.name, f.file.size, f.file.lastModified])]);
-  if (!files || now !== signature) { files = t.out; hubDirs = t.dirs; hubListed = t.listed; signature = now; sendAll(); }
+  if (!files || now !== signature) {
+    // The first list, the last one and a folder just opened go out at once.
+    const atOnce = !files || !t.todo.length || t.listed.some(p => asked.has(p));
+    files = t.out; hubDirs = t.dirs; hubListed = t.listed; signature = now; publish(atOnce);
+    t.listed.forEach(p => asked.delete(p));
+  }
   if (t.todo.length && askers.size && document.visibilityState === 'visible') setTimeout(sync, 100);
 }
 function sync() {
