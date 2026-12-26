@@ -144,3 +144,35 @@ ocrBtn.id = 'ocrBtn'; ocrBtn.title = 'Run OCR on all'; ocrBtn.setAttribute('aria
 el('style', document.head, '', '#ocrBtn{position:absolute;top:8px;right:52px;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:none;display:flex;align-items:center;justify-content:center}#ocrBtn:hover{background:#8ab4f833}aside:has(#tree[hidden]) #ocrBtn{display:none}');
 el('style', document.head, '', 'aside{position:relative}@media(max-width:760px){aside{position:absolute}}#allBtn{position:absolute;top:8px;right:10px;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:none;display:flex;align-items:center;justify-content:center}#allBtn:hover{background:#8ab4f833}aside:has(#tree[hidden]) #allBtn{display:none}');
 })();
+
+// Pin: keeps the middle column open. On phones it sits beside the document, not over it.
+(() => {
+  ICONS.m_pin = 'M9 3h6l-1 6 4 4v2H6v-2l4-4zM12 15v6';
+  const pinned = () => !!pref('sbPin');
+  const btn = el('button', document.querySelector('aside'));
+  btn.id = 'pinSide'; btn.type = 'button'; icon(btn, 'm_pin');
+  const show = () => {
+    const on = pinned(), label = on ? 'Unpin this column' : 'Pin this column';
+    document.body.classList.toggle('sbpin', on);
+    btn.title = label; btn.setAttribute('aria-label', label); btn.setAttribute('aria-pressed', on);
+  };
+  // Opening a document no longer closes a pinned column. The menu button still does.
+  const plain = sidebar;
+  sidebar = (open, quiet) => { if (open || !quiet || !pinned()) plain(open, quiet); };
+  // Selecting the open section again leaves a pinned column open.
+  $('side').addEventListener('click', e => {
+    const b = e.target.closest('button[data-p]');
+    if (b && pinned() && b.classList.contains('on') && !document.body.classList.contains('nosb')) e.stopPropagation();
+  }, true);
+  btn.onclick = () => { pref('sbPin', pinned() ? '' : '1'); show(); };
+  show();
+  if (pinned()) sidebar(true, true);
+  el('style', document.head, '', `
+#pinSide{position:absolute;top:8px;right:94px;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:none;display:flex;align-items:center;justify-content:center}
+#pinSide:hover{background:#8ab4f833}#pinSide[aria-pressed=true]{background:#c2e7ff}#pinSide[aria-pressed=true] .ic{color:#0b57d0}
+aside:has(#tree[hidden]) #pinSide{display:none}
+@media(max-width:760px){
+body.sbpin aside{position:relative;left:0;flex:none;width:46vw;box-shadow:none;border-right:1px solid var(--line)}
+body.sbpin #heading{padding-left:8px;padding-right:100px;font-size:13px;min-height:44px}
+body.sbpin #pinSide{width:30px;height:30px;right:70px}body.sbpin #ocrBtn{width:30px;height:30px;right:38px}body.sbpin #allBtn{width:30px;height:30px;right:6px}}`);
+})();
