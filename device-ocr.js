@@ -120,10 +120,10 @@
   const drawPages = draw;
   draw = (...a) => { if (cur && cur.doc && !seen.has(cur.doc)) start(cur); return drawPages(...a); };
 
-  // Contents and index pages lose their columns as text, so they stay as printed.
+  // Contents, index, foreword and amendment pages stay as printed.
   function isIndex(text) {
-    const heading = /^\s*(\(?[ivx]+\)\s*)?(table of contents|contents|index)(\s*\(?(cont[a-z'.]*|[ivx]+)\)?)?\s*$/i;
-    if (text.split('\n').filter(l => l.trim()).slice(0, 8).some(l => heading.test(l))) return true;
+    const heading = /^\s*(\(?[ivx]+\)\s*)?(table of contents|contents|index|foreword|amendments|(record of )?amendments( and corrigenda)?)(\s*\(?(cont[a-z'.]*|[ivx]+)\)?)?\s*$/i;
+    if (text.split('\n').filter(l => l.trim()).slice(0, 8).some(l => heading.test(l) || /^\s*(FOREWORD|AMENDMENTS|RECORD OF AMENDMENTS)\b/.test(l))) return true;
     const words = text.split(/\s+/).filter(Boolean);
     const numbers = words.filter(w => /^\d+(\.\d+)*\.*$/.test(w)).length;
     const sections = words.filter(w => /^\d+\.\d+(\.\d+)*$/.test(w)).length;
