@@ -213,7 +213,7 @@ const ready = CAN ? kv('readonly', s => s.get('dir')).then(d => { folder = d || 
 ready.then(() => { label(); sync(); });
 // Look for new, changed and deleted files while the Hub is on screen.
 const recheck = () => { if (folder && askers.size && document.visibilityState === 'visible') sync(); };
-setInterval(recheck, 15000);
+setInterval(recheck, 60000);
 addEventListener('focus', recheck);
 document.addEventListener('visibilitychange', recheck);
 // Files go only to a library app: its page sits a few frames inside one of ours.
