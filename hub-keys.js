@@ -53,6 +53,8 @@
   $('shade').addEventListener('click', wake);
   $('close').addEventListener('click', wake);
   addEventListener('keydown', e => {
+    const app = e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && /^Digit([1-4])$/.exec(e.code);
+    if (app) { e.preventDefault(); if (!e.repeat) hubKey(Number(app[1])); return; }
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.key === 'Escape') wake();
     if (e.code === 'NumpadDecimal' && !e.repeat && !e.target.closest('input, textarea, select')) { e.preventDefault(); toggleMenu(); }
