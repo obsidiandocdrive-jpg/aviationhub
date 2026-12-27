@@ -176,3 +176,26 @@ body.sbpin aside{position:relative;left:0;flex:none;width:46vw;box-shadow:none;b
 body.sbpin #heading{padding-left:8px;padding-right:100px;font-size:13px;min-height:44px}
 body.sbpin #pinSide{width:30px;height:30px;right:70px}body.sbpin #ocrBtn{width:30px;height:30px;right:38px}body.sbpin #allBtn{width:30px;height:30px;right:6px}}`);
 })();
+
+// Arrows scroll and turn pages; - and = zoom, 0 resets.
+(() => {
+  const typing = 'textarea, select, dialog, [contenteditable], #grip, input:not([type=range]):not([type=checkbox])';
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest(typing) || !(cur && cur.pdf && cur.doc)) return;
+    const view = $('view'), zoom = e.code !== 'Numpad0' && { '-': -1, '_': -1, '=': 1, '+': 1, '0': 0 }[e.key];
+    if (typeof zoom === 'number') zoomPdf(zoom);
+    else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+      const d = e.code === 'ArrowLeft' ? -1 : 1;
+      // A page wider than the screen scrolls first, then turns at its edge.
+      const room = d < 0 ? view.scrollLeft : view.scrollWidth - view.clientWidth - view.scrollLeft;
+      if (!isFlow(cur.mode) && room > 4) view.scrollBy({ left: d * view.clientWidth * .4 });
+      else move(cur.page + d);
+    } else if (e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+      const d = e.code === 'ArrowUp' ? -1 : 1, one = view.classList.contains('onepage'), page = pages[cur.page - 1];
+      if (one && page && page.offsetHeight <= view.clientHeight) move(cur.page + d);
+      else view.scrollBy({ top: d * (one ? view.clientHeight * .4 : 80) });
+    } else return;
+    e.preventDefault(); e.stopPropagation();
+  }, true);
+  $('view').addEventListener('pointerdown', () => { const a = document.activeElement; if (a && a.matches('input, select')) a.blur(); }, true);
+})();
