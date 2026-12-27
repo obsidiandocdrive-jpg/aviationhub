@@ -1,3 +1,79 @@
+/* Keyboard shortcut list in the Aerodrome Inspector style. window.KEYS() gives [[group, [[keys, text]]]]. */
+(() => {
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const sep = (c, t) => '<i class="' + c + '">' + t + '</i>';
+  const caps = k => String(k).split(/ or |, (?=Ctrl|Alt|Shift)/).map(a => a.split(' + ').map(b => {
+    let p = b.split(' / ');
+    if (p.length < 2 && b.split(/\s+/).every(x => x.length === 1 || x === '…')) p = b.split(/\s+/);
+    return p.map(x => x === '…' ? sep('pl', 'to') : '<kbd>' + esc(x) + '</kbd>').join('');
+  }).join(sep('pl', '+'))).join(sep('pl', 'or'));
+  const K = '#keyHelp', B = '1px solid #eef0f3';
+  const css = [
+    '{box-sizing:border-box;width:min(930px,calc(100% - 32px));height:min(80vh,620px);max-width:none;max-height:none;margin:auto;padding:0;border:0;border-radius:18px;background:#fff;color:#1d2939;overflow:hidden;font:400 13.5px/1.45 "Public Sans",system-ui,sans-serif;text-align:left;box-shadow:0 32px 80px rgba(16,24,40,.34)}',
+    '[open]{display:flex;flex-direction:column}', '::backdrop{background:rgba(16,24,40,.5);backdrop-filter:blur(3px)}',
+    ' [hidden]{display:none!important}', ' header{display:flex;justify-content:space-between;gap:16px;padding:22px 26px 12px}',
+    ' h3{margin:0;font-size:19px;color:#101828}', ' h4{margin:0 0 6px;font-size:14px;color:#101828}', ' p{margin:4px 0 0;font-size:13px;color:#667085}',
+    ' .kx{align-self:flex-start;border:1px solid #e4e7ec;background:#f2f4f7;color:#667085;border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer}',
+    ' input{margin:0 26px 14px;height:40px;flex:none;box-sizing:border-box;border:1px solid #dfe4ec;border-radius:10px;background:#f8fafc;color:#101828;padding:0 14px;font:inherit}',
+    ' .kb{flex:1;min-height:0;display:flex;border-top:' + B + '}',
+    ' nav{width:235px;flex:none;overflow:auto;padding:12px 16px;border-right:' + B + '}',
+    ' .kn{display:flex;justify-content:space-between;gap:8px;width:100%;margin-bottom:4px;padding:11px 14px;border:1px solid transparent;border-radius:10px;background:none;color:#475467;font:600 13px/1.3 inherit;text-align:left;cursor:pointer}',
+    ' .kn.cur{border-color:#dfe4ec;color:#1d4fd7;box-shadow:0 1px 4px rgba(16,24,40,.08)}', ' .kn b{font-size:11px;color:#667085}',
+    ' .kp{flex:1;min-width:0;overflow:auto;padding:16px 26px}', ' .r{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:9px 0;border-top:' + B + '}',
+    ' .kk{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:4px;max-width:55%}',
+    ' kbd{font:600 12px ui-monospace,monospace;color:#344054;background:#fff;border:1px solid #d5dae3;border-bottom-width:2px;border-radius:5px;padding:3px 7px}',
+    ' i{font-style:normal;font-size:11.5px;color:#98a2b3;align-self:center;margin:0 2px}'
+  ].map(r => K + r).join('') + '@media(max-width:640px){' + K + ' .kb{flex-direction:column}' + K + ' nav{display:flex;width:auto;border-right:0;padding:8px}' + K + ' .kn{width:auto;white-space:nowrap}}';
+  const box = () => document.getElementById('keyHelp');
+  function show() {
+    const G = window.KEYS();
+    const d = document.createElement('dialog');
+    d.id = 'keyHelp';
+    d.innerHTML = '<style>' + css + '</style><header><div><h3>Keyboard shortcuts</h3><p>Work without the mouse. Single keys are ignored while you are typing in a field.</p></div><button type="button" class="kx">Esc</button></header>' +
+      '<input type="search" placeholder="Filter shortcuts" aria-label="Filter shortcuts"><div class="kb"><nav>' +
+      G.map((g, i) => '<button type="button" class="kn" data-i="' + i + '"><span>' + esc(g[0]) + '</span><b>' + g[1].length + '</b></button>').join('') + '</nav><div class="kp">' +
+      G.map(g => '<section><h4>' + esc(g[0]) + '</h4>' + g[1].map(r => '<div class="r"><span>' + esc(r[1]) + '</span><span class="kk">' + caps(r[0]) + '</span></div>').join('') + '</section>').join('') +
+      '<p class="kno">No shortcut matches.</p></div></div>';
+    const q = d.querySelector('input'), nav = [...d.querySelectorAll('.kn')];
+    let act = 0;
+    const paint = () => {
+      const s = q.value.trim().toLowerCase();
+      let n = 0;
+      d.querySelectorAll('section').forEach((g, i) => {
+        let v = 0;
+        g.querySelectorAll('.r').forEach(r => { r.hidden = !!s && !(G[i][0] + ' ' + r.textContent).toLowerCase().includes(s); if (!r.hidden) v++; });
+        g.hidden = s ? !v : i !== act;
+        nav[i].hidden = !v;
+        nav[i].classList.toggle('cur', !s && i === act);
+        n += v;
+      });
+      d.querySelector('.kno').hidden = n > 0;
+    };
+    q.oninput = paint;
+    d.onclick = e => {
+      const b = e.target.closest('.kn');
+      if (b) { act = Number(b.dataset.i); q.value = ''; paint(); }
+      else if (e.target === d || e.target.closest('.kx')) d.close();
+    };
+    d.onclose = () => d.remove();
+    document.body.append(d);
+    paint();
+    d.showModal();
+    q.focus();
+  }
+  // Loaded first, so the app's own shortcuts stay quiet while the list is open.
+  addEventListener('keydown', e => {
+    const d = box(), t = e.target;
+    const typing = t.closest && t.closest('textarea, select, [contenteditable], input:not([type=range]):not([type=checkbox])');
+    const ask = e.key === '?' && !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (d) {
+      e.stopImmediatePropagation();
+      if (e.key === 'Escape' || (ask && !typing)) { e.preventDefault(); d.close(); }
+    } else if (ask && !typing && window.KEYS && !document.querySelector('dialog[open], .scrim, #cfscrim, #drawer')) {
+      e.preventDefault(); e.stopImmediatePropagation(); show();
+    }
+  }, true);
+})();
 // Styled row menu and folder download dialog. Include after the other add-ons.
 (() => {
 document.head.appendChild(document.createElement('style')).textContent = `
@@ -233,24 +309,7 @@ addEventListener('keydown', e => {
     ['Pages and view', [['Page Up', 'Previous page'], ['Page Down', 'Next page'], ['Home', 'First page'], ['End', 'Last page'], ['G', 'Go to a page number'], ['B', 'Bookmark this page'], ['[  ]', 'Previous or next open document'], ['\u0060 or S', 'Show or hide the side strip and column'], ['V', 'Change view'], ['T', 'Change theme'], ['R', 'Change reflow'], ['M', 'Menu'], ['Alt + Shift + 1 … 4', 'Switch app']]],
     ['Number pad (inside the Hub)', [['0', 'Show or hide the sidebar'], ['1 … 4', 'Switch app']]]
   ];
-  const box = document.createElement('dialog');
-  box.id = 'keyHelp';
-  box.innerHTML = '<div class="kh"><h3>Keyboard shortcuts</h3><button type="button" autofocus>Close</button></div><div class="kg">' +
-    groups.map(([name, rows]) => '<section><h4>' + name + '</h4>' + rows.map(([k, t]) => '<div><span><kbd>' + k + '</kbd></span>' + t + '</div>').join('') + '</section>').join('') + '</div>';
-  const style = document.createElement('style');
-  style.textContent = '#keyHelp{box-sizing:border-box;width:min(760px,calc(100% - 24px));max-height:calc(100% - 24px);padding:16px;border:1px solid var(--line,#d5dbe3);border-radius:12px;background:var(--panel,#fff);color:var(--ink,#1b2b36);font:14px/1.45 system-ui,sans-serif}' +
-    '#keyHelp::backdrop{background:#0006}#keyHelp .kh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}#keyHelp h3,#keyHelp h4{margin:0}#keyHelp h4{margin-bottom:6px}' +
-    '#keyHelp .kg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:12px}#keyHelp section{border:1px solid var(--line,#d5dbe3);border-radius:8px;padding:10px 12px}' +
-    '#keyHelp section div{display:flex;gap:10px;padding:5px 0;border-top:1px solid var(--line,#d5dbe3)}#keyHelp section span{flex:none;width:108px}#keyHelp kbd{display:inline-block;min-width:24px;padding:0 7px;border-radius:4px;background:#1F3864;color:#fff;text-align:center;font:600 12px/20px system-ui,sans-serif}';
-  document.head.append(style); document.body.append(box);
-  box.querySelector('button').onclick = () => box.close();
-  box.onclick = e => { if (e.target === box) box.close(); };
-  addEventListener('keydown', e => {
-    if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!box.open && (e.target.closest('textarea, select, [contenteditable], input:not([type=range]):not([type=checkbox])') || document.querySelector('dialog[open]'))) return;
-    e.preventDefault(); e.stopPropagation();
-    box.open ? box.close() : box.showModal();
-  }, true);
+  window.KEYS = () => groups;
 })();
 
 // Single keys for the reader.
