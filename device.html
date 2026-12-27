@@ -2890,7 +2890,7 @@ header.srch #srBtn{background:#e8eef8;border-color:#1f3a5f}
   const open = make('srBtn', 'Search', 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4'), shut = make('srX', 'Close search', 'M5 5l14 14M19 5L5 19');
   const clear = make('srC', 'Clear search', 'M5 5l14 14M19 5L5 19');
   tools.before(open); head.append(shut); q.after(clear);
-  q.placeholder = matchMedia('(max-width:600px)').matches ? 'Search' : q.placeholder;
+  q.placeholder = 'Search';
   // Up and down select the matching files one by one; Enter opens the selected one.
   const prev = make('srP', 'Previous match', 'M6 15l6-6 6 6'), next = make('srN', 'Next match', 'M6 9l6 6 6-6');
   const count = document.createElement('span'); count.id = 'srCnt'; count.setAttribute('role', 'status');
@@ -2948,6 +2948,21 @@ header.srch #srBtn{background:#e8eef8;border-color:#1f3a5f}
 /* search boxes: plain with a thin border, no grey fill (colors follow the theme) */
 html body header .search,html body #findWrap{box-sizing:border-box;background:var(--panel,#fff)!important;border:1px solid var(--line,#d5dbe3)!important;box-shadow:none!important}
 html body header .search:focus-within,html body #findWrap:focus-within{border-color:#1f3a5f!important}
+/* wider screens: the search box as in Inspection Master - a plain box, clear button inside, previous and next beside it */
+@media(min-width:601px){
+header .search{order:1;flex:1 1 220px;max-width:640px;min-width:0;height:40px;margin:0 0 0 auto;padding:0 4px 0 0;gap:0}
+header .search #go{display:none}
+header #q{height:100%;padding:0 8px 0 12px;font:400 16px 'Public Sans',Arial,sans-serif}
+header #q::-webkit-search-cancel-button{display:none}
+header #srC{display:flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:none;color:#5f6b7a}
+header #q:placeholder-shown~#srC{display:none}
+header #srCnt{display:block;flex:none;margin-right:6px;white-space:nowrap;font-size:12px;color:#5f6b7a}
+header #srCnt:empty{display:none}
+header #srP,header #srN{order:2;display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;margin:0 -4px;padding:0;border:0;background:none;color:#5f6b7a}
+header #srP:disabled,header #srN:disabled{opacity:.35}
+header #srN{margin-right:auto}
+header .tools2{order:3}
+}
 </style>
 </body>
 </html>
