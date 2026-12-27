@@ -408,7 +408,7 @@ function shiftNoteFolder(path, to) {
 }
 function noteRow(parent, r, x) {
   const row = el('div', parent, 'row nrow'), b = el('button', row, 'anitem c' + x.c);
-  el('small', b, '', 'Page ' + x.p + ', ' + NAMES[x.c]); b.append(x.text);
+  el('small', b, '', 'Page ' + x.p); b.append(x.text);
   if (x.note) el('i', b, '', x.note);
   b.onclick = () => {
     if (pickedNotes) { pickedNotes.has(x) ? pickedNotes.delete(x) : pickedNotes.add(x); return list(); }
