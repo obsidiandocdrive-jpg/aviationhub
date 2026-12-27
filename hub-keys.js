@@ -9,17 +9,31 @@
     }
     return false;
   }
-  function pass(code) {
+  function post(message) {
     const frame = frames[current()];
-    if (frame) readers.forEach((origin, win) => { if (inside(win, frame)) win.postMessage({ hubShortcut: code }, origin); });
+    if (frame) readers.forEach((origin, win) => { if (inside(win, frame)) win.postMessage(message, origin); });
   }
+  const pass = code => post({ hubShortcut: code });
+  // Give the keyboard to the app on screen, so its shortcuts work without a click.
+  function wake() {
+    const frame = frames[current()];
+    if (!frame || !$('side').hidden) return;
+    frame.focus({ preventScroll: true });
+    post({ hubFocus: 1 });   // Apps Script apps sit a few frames deeper: the app takes the focus itself
+  }
+  const showApp = show;
+  show = i => { showApp(i); if (apps[i] && !apps[i].newTab) wake(); };
   // Take the keyboard back from the app being left.
   const reclaim = () => { $('menu').focus({ preventScroll: true }); $('menu').blur(); };
-  const toggleMenu = () => { reclaim(); open_($('side').hidden); };
+  const toggleMenu = () => { reclaim(); open_($('side').hidden); wake(); };
   window.hubDot = toggleMenu;   // used by the Device page
   addEventListener('message', e => {
     if (!e.origin.endsWith('.googleusercontent.com') || !e.data) return;
-    if (e.data.hub === 'hello') readers.set(e.source, e.origin);
+    if (e.data.hub === 'hello') {
+      readers.set(e.source, e.origin);
+      const frame = frames[current()];
+      if (frame && inside(e.source, frame)) wake();   // the app on screen has just finished loading
+    }
     if (e.data.hub === 'dot' && readers.has(e.source)) toggleMenu();
   });
   // The Device page is part of this site, so its menu button can be pressed from here.
@@ -36,9 +50,13 @@
     if (n <= 4) { if (apps[n - 1]) { reclaim(); show(n - 1); } return; }
     pass('Numpad' + n);
   };
+  $('shade').addEventListener('click', wake);
+  $('close').addEventListener('click', wake);
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.key === 'Escape') wake();
     if (e.code === 'NumpadDecimal' && !e.repeat && !e.target.closest('input, textarea, select')) { e.preventDefault(); toggleMenu(); }
     if ((e.code === 'ArrowLeft' || e.code === 'ArrowRight') && $('side').hidden) { e.preventDefault(); pass(e.code); }
   });
+  wake();
 })();
