@@ -3241,5 +3241,36 @@ addEventListener('keydown', e => {
   }, true);
 })();
 </script>
+<script>
+// [ turns the pages anticlockwise, ] clockwise. The turn lasts while the document is open.
+(() => {
+  document.head.appendChild(document.createElement('style')).textContent = '.textLayer[data-main-rotation="90"]{transform:rotate(90deg) translateY(-100%)}.textLayer[data-main-rotation="180"]{transform:rotate(180deg) translate(-100%,-100%)}.textLayer[data-main-rotation="270"]{transform:rotate(270deg) translateX(-100%)}#view.turned :is(.hl,.an){display:none}';
+  function turnable(t) {
+    const doc = t.doc; if (doc.turns) return; doc.turns = true;
+    const get = doc.getPage.bind(doc);
+    doc.getPage = async n => {
+      const p = await get(n);
+      if (!p.upright) {
+        p.upright = p.getViewport.bind(p);
+        p.getViewport = opts => p.upright({ ...opts, rotation: (p.rotate + (t.rot || 0)) % 360 });
+      }
+      return p;
+    };
+  }
+  const mark = () => $('view').classList.toggle('turned', !!(cur && cur.rot));
+  new MutationObserver(mark).observe($('view'), { childList: true });
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('textarea, select, dialog, [contenteditable], input:not([type=range]):not([type=checkbox])') || document.querySelector('dialog[open]')) return;
+    if (!cur || !cur.pdf || !cur.doc) return;
+    const turn = { '[': 270, ']': 90 }[e.key];
+    if (!turn) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (isFlow(cur.mode)) return say('Switch Reflow off to turn the page.');
+    turnable(cur);
+    cur.rot = ((cur.rot || 0) + turn) % 360; cur.top = cur.page; cur.y = 0;
+    mark(); draw();
+  }, true);
+})();
+</script>
 </body>
 </html>
