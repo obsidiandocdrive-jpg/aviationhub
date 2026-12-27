@@ -14,10 +14,35 @@
     if (frame) readers.forEach((origin, win) => { if (inside(win, frame)) win.postMessage(message, origin); });
   }
   const pass = code => post({ hubShortcut: code });
+  // Take the keyboard back from the app being left.
+  const reclaim = () => { $('menu').focus({ preventScroll: true }); $('menu').blur(); };
+  // An app that is still loading cannot pass keys back, so the Hub keeps the keyboard until it is ready.
+  // Ready means: it has said hello, or (for an app that never does) it has had time to load.
+  let talks = new Set(); try { talks = new Set(JSON.parse(localStorage.getItem('talks')) || []); } catch (e) {}
+  function release(frame) {
+    if (!frame.inert) return;
+    frame.inert = false;
+    if (frames[current()] === frame) wake();
+  }
+  function hold(frame) {
+    if (frame.held) return;
+    frame.held = frame.inert = true;
+    const url = frame.getAttribute('src'), local = new URL(url, location.href).origin === location.origin;
+    frame.addEventListener('load', () => {
+      if (local) release(frame); else setTimeout(release, talks.has(url) ? 30000 : 4000, frame);
+    });
+    setTimeout(release, 45000, frame);   // never locked for good
+    if (local) try {   // it may have loaded already
+      const d = frame.contentDocument;
+      if (d.readyState === 'complete' && d.URL !== 'about:blank') release(frame);
+    } catch (e) {}
+  }
   // Give the keyboard to the app on screen, so its shortcuts work without a click.
   function wake() {
     const frame = frames[current()];
     if (!frame || !$('side').hidden) return;
+    hold(frame);
+    if (frame.inert) return reclaim();
     frame.focus({ preventScroll: true });
     // Firefox drops a hand-over made in the same moment as the switch, so it is made a little later.
     // Apps Script apps sit a few frames deeper: the app then takes the focus itself.
@@ -29,16 +54,18 @@
   }
   const showApp = show;
   show = i => { showApp(i); if (apps[i] && !apps[i].newTab) wake(); };
-  // Take the keyboard back from the app being left.
-  const reclaim = () => { $('menu').focus({ preventScroll: true }); $('menu').blur(); };
   const toggleMenu = () => { reclaim(); open_($('side').hidden); wake(); };
   window.hubDot = toggleMenu;   // used by the Device page
   addEventListener('message', e => {
     if (!e.origin.endsWith('.googleusercontent.com') || !e.data) return;
     if (e.data.hub === 'hello') {
       readers.set(e.source, e.origin);
-      const frame = frames[current()];
-      if (frame && inside(e.source, frame)) wake();   // the app on screen has just finished loading
+      const ready = frames.find(f => f && inside(e.source, f));
+      if (!ready) return;
+      talks.add(ready.getAttribute('src'));
+      try { localStorage.setItem('talks', JSON.stringify([...talks])); } catch (err) {}
+      if (ready.inert) release(ready);
+      else if (frames[current()] === ready) wake();   // the app on screen has just finished loading
     }
     if (e.data.hub === 'dot' && readers.has(e.source)) toggleMenu();
   });
