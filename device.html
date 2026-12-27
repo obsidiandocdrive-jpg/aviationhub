@@ -3272,5 +3272,26 @@ addEventListener('keydown', e => {
   }, true);
 })();
 </script>
+<script>
+// The previous and next arrows show only while there is a search. Esc clears it.
+(() => {
+  document.head.appendChild(document.createElement('style')).textContent = 'html body:not(.q-on) #srP,html body:not(.q-on) #srN,html body:not(.find-on) #findPrev,html body:not(.find-on) #findGo{visibility:hidden!important}';
+  const q = $('q'), find = $('find');
+  const mark = () => {
+    document.body.classList.toggle('q-on', q.value.trim().length >= 2);
+    document.body.classList.toggle('find-on', !!(cur && cur.word && find.value.trim()));
+  };
+  const clear = box => { box.value = ''; box.dispatchEvent(new Event('input')); };
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    // In a search box, Esc clears that one. Anywhere else it clears both.
+    const boxes = e.target === q || e.target === find ? [e.target] : [q, find];
+    boxes.forEach(box => { if (box.value) clear(box); });
+    mark();
+  }, true);
+  setInterval(mark, 200);   // a search can also start or end without typing
+  mark();
+})();
+</script>
 </body>
 </html>
