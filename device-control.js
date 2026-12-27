@@ -138,7 +138,7 @@ body.reading #view{padding-bottom:6px}`);
 #tools #pageBox #page::-webkit-inner-spin-button{-webkit-appearance:none}
 #tools #pageBox #total{display:inline!important;white-space:nowrap;font:inherit;color:inherit}
 #findWrap{display:flex;align-items:center;flex:0 1 340px;min-width:0;height:38px;padding-right:4px;border-radius:10px;background:var(--bg)}
-#findWrap:focus-within{box-shadow:inset 0 0 0 2px #0b57d0}
+#findWrap:focus-within{box-shadow:inset 0 0 0 2px #1f3a5f}
 #findRow #findWrap{flex:1;height:40px}
 #tools #findWrap #find,#findRow #findWrap #find{flex:1;width:0;min-width:0;height:100%;min-height:0;padding:0 8px 0 12px;border:0;outline:0;border-radius:10px;background:transparent!important}
 #hitCount{flex:none;white-space:nowrap;font-size:12px;color:var(--mute)}#hitCount:empty{display:none}
