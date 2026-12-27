@@ -77,10 +77,10 @@ function sync() {
 function place() {
   bar.hidden = tools.hidden || !pins.length;
   if (tools.hidden) return;
-  const wide = tools.clientWidth >= 700;
-  bar.className = wide ? 'inline' : 'row';
-  if (wide) { if (bar.parentNode !== tools) $('star').before(bar); }
-  else if (bar.previousElementSibling !== tools) tools.after(bar);
+  // Try the toolbar first. If everything does not fit on one line, the pins get a row of their own.
+  bar.className = 'inline'; $('star').before(bar);
+  const fits = [tools, $('pdfTools')].every(e => e.scrollWidth <= e.clientWidth + 1);
+  if (!fits) { bar.className = 'row'; tools.after(bar); }
 }
 function build() {
   bar.textContent = '';
@@ -125,7 +125,7 @@ function fit() {
 new MutationObserver(() => { if (menu.hidden) setPinning(false); else fit(); }).observe(menu, { attributes: true, attributeFilter: ['hidden'] });
 new MutationObserver(sync).observe(secs, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden', 'disabled', 'title'] });
 new MutationObserver(place).observe(tools, { attributes: true, attributeFilter: ['hidden'] });
-new ResizeObserver(place).observe(tools);
+new ResizeObserver(() => requestAnimationFrame(place)).observe(tools);
 addEventListener('resize', fit);
 // Single page shows one page at a time: each swipe, wheel step or arrow moves one whole page.
 const view = $('view');
