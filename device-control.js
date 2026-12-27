@@ -85,7 +85,7 @@ body.reading #view{padding-bottom:6px}`);
   const hold = () => { find.before(wrap); wrap.append(find, count, x); };
   hold(); matchMedia('(max-width:600px)').addEventListener('change', () => setTimeout(hold));
   const native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
-  const fit = () => { page.style.width = Math.max(1, native.get.call(page).length) + 'ch'; };
+  const fit = () => { page.style.width = 'calc(' + Math.max(1, native.get.call(page).length) + 'ch + 8px)'; };   // the spare 8px keeps the last digit whole
   Object.defineProperty(page, 'value', { configurable: true, get: () => native.get.call(page), set: v => { native.set.call(page, v); fit(); } });
   page.addEventListener('input', fit); fit();
   ICONS.up = 'M6 15l6-6 6 6'; ICONS.down = 'M6 9l6 6 6-6';
