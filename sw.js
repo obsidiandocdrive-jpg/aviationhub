@@ -1,6 +1,6 @@
 // Opens the Hub from this device's copy, then fetches any newer files for the next start.
-const CACHE = 'hub-v2';
-const FILES = ['./', 'hub-search.js', 'hub-names.js', 'manifest.json', 'hub-192.png',
+const CACHE = 'hub-v3';
+const FILES = ['./', 'hub-search.js', 'hub-hover.js', 'hub-names.js', 'manifest.json', 'hub-192.png',
   'device.html', 'device-notes.js', 'hub-device.js',
   // The PDF reader, so documents open without a connection.
   'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js',
