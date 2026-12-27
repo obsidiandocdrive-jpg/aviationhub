@@ -230,6 +230,7 @@ addEventListener('keydown', e => {
     ['Move and zoom', [['← →', 'Previous or next page (a wide page scrolls sideways first)'], ['↑ ↓', 'Scroll the document'], ['- =', 'Zoom out or in'], ['0', 'Reset zoom'], ['Ctrl + wheel', 'Zoom the document']]],
     ['Search and help', [['\\', 'Cursor in the search box'], ['Enter', 'Next match while in Find (Shift + Enter: previous)'], ['Esc', 'Clear the search box and leave it'], ['Ctrl + A', 'Select the text of the current page'], ['?', 'Show this list']]],
     ['Left icons', [['1 … 5', 'Open the icon at that position, top to bottom']]],
+    ['Pages and view', [['Page Up', 'Previous page'], ['Page Down', 'Next page'], ['Home', 'First page'], ['End', 'Last page'], ['G', 'Go to a page number'], ['B', 'Bookmark this page'], ['[  ]', 'Previous or next open document'], ['S', 'Show or hide the sidebar'], ['V', 'Change view'], ['T', 'Change theme'], ['R', 'Change reflow'], ['M', 'Menu'], ['Alt + Shift + 1 … 4', 'Switch app']]],
     ['Number pad (inside the Hub)', [['0', 'Show or hide the sidebar'], ['1 … 4', 'Switch app']]]
   ];
   const box = document.createElement('dialog');
@@ -251,3 +252,48 @@ addEventListener('keydown', e => {
     box.open ? box.close() : box.showModal();
   }, true);
 })();
+
+// Single keys for the reader.
+(() => {
+  const next = (list, now) => list[(list.indexOf(now) + 1) % list.length];
+  addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest('textarea, select, dialog, [contenteditable], input:not([type=range]):not([type=checkbox])') || document.querySelector('dialog[open]')) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, doc = cur && cur.pdf && cur.doc;
+    const toPage = n => move(Math.max(1, Math.min(doc.numPages, n)));
+    let act = null;
+    if (k === 's') act = () => sidebar(document.body.classList.contains('nosb'));
+    else if (k === 'm') act = () => { if (!$('tools').hidden) $('more').click(); };
+    else if (k === 't') act = () => {
+      const list = [...document.querySelectorAll('#themes button[data-theme]')].filter(b => b.dataset.theme !== 'night');
+      const b = next(list, list.find(b => b.dataset.theme === document.body.dataset.theme));
+      if (b) { b.click(); say('Theme: ' + b.lastElementChild.textContent); }
+    };
+    else if ((k === '[' || k === ']') && tabs.length > 1) act = () => select(tabs[(tabs.indexOf(cur) + (k === ']' ? 1 : -1) + tabs.length) % tabs.length]);
+    else if (doc && k === 'v') act = () => {
+      const mode = next(['width', 'page', 'single', 'visible', 'actual'], cur.mode);
+      setView(mode); say('View: ' + { width: 'Width', page: 'Page', single: 'Single', visible: 'Visible', actual: '1:1' }[mode]);
+    };
+    else if (doc && k === 'r') act = () => {
+      const mode = next(['off', 'all', 'clean', 'smart'], isFlow(cur.mode) ? cur.mode : 'off');
+      setView(mode === 'off' ? 'width' : mode, mode !== 'off' && isFlow(cur.mode) ? cur.scale : 1);
+      say('Reflow: ' + mode[0].toUpperCase() + mode.slice(1));
+    };
+    else if (doc && k === 'g') act = () => { $('page').focus(); $('page').select(); };
+    else if (doc && k === 'b') act = () => $('star').click();
+    else if (doc && k === 'PageUp') act = () => toPage(cur.page - 1);
+    else if (doc && k === 'PageDown') act = () => toPage(cur.page + 1);
+    else if (doc && k === 'Home') act = () => toPage(1);
+    else if (doc && k === 'End') act = () => toPage(doc.numPages);
+    if (!act) return;
+    e.preventDefault(); e.stopPropagation(); act();
+  }, true);
+  // Enter in the page box leaves it, so the keys work again.
+  $('page').addEventListener('keydown', e => { if (e.key === 'Enter') setTimeout(() => $('page').blur()); });
+})();
+// Alt + Shift + 1 ... 4 switches app, for keyboards without a number pad.
+addEventListener('keydown', e => {
+  const m = /^Digit([1-4])$/.exec(e.code || '');
+  if (!m || !e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (!e.repeat) parent !== window && parent.hubKey && parent.hubKey(Number(m[1]));
+}, true);
