@@ -259,7 +259,7 @@ body.sbpin #pinSide{width:30px;height:30px;right:70px}body.sbpin #ocrBtn{width:3
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest(typing) || !(cur && cur.pdf && cur.doc)) return;
     const view = $('view'), zoom = e.code !== 'Numpad0' && { '-': -1, '_': -1, '=': 1, '+': 1, '0': 0 }[e.key];
-    if (typeof zoom === 'number') zoomPdf(zoom);
+    if (typeof zoom === 'number') { if (zoom) zoomBy(zoom > 0 ? 1.25 : .8); else setView(isFlow(cur.mode) ? cur.mode : 'width'); }
     else if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
       const d = e.code === 'ArrowLeft' ? -1 : 1;
       // A page wider than the screen scrolls first, then turns at its edge.
