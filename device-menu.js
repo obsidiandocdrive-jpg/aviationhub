@@ -166,7 +166,7 @@ el('style', document.head, '', 'aside{position:relative}@media(max-width:760px){
   }, true);
   btn.onclick = () => { pref('sbPin', pinned() ? '' : '1'); show(); };
   show();
-  if (pinned()) sidebar(true, true);
+  if (pinned() && !narrow.matches) sidebar(true, true);
   el('style', document.head, '', `
 #pinSide{position:absolute;top:8px;right:94px;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:none;display:flex;align-items:center;justify-content:center}
 #pinSide:hover{background:#8ab4f833}#pinSide[aria-pressed=true],#pinSide[aria-pressed=true]:hover{background:none}#pinSide[aria-pressed=true] .ic{color:#1F3864;transform:rotate(45deg)}
