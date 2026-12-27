@@ -705,7 +705,7 @@ function button(parent, text, sub, fn) {
   b.onclick = fn; return b;
 }
 function panel(name) {
-  $('heading').textContent = { tree: 'Explorer', results: 'Results', marks: 'Bookmarks', saved: 'Saved offline', device: 'On this device' }[name];
+  $('heading').textContent = { tree: 'Explorer', results: 'Results', marks: 'Bookmarks', saved: 'Saved offline', device: 'On this device' , shelf: 'Shelf' }[name];
   $('modes').hidden = name !== 'results';
   $('exAdds').hidden = name !== 'tree';
   document.querySelectorAll('.panel').forEach(p => p.hidden = p.id !== name);
@@ -2964,5 +2964,173 @@ header #srN{margin-right:auto}
 header .tools2{order:3}
 }
 </style>
+<script>
+// ---- Shelf: documents open on any of your devices. The newest change to each one wins. ----
+(() => {
+  const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+  const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const me = read('shelfDevice', null) || { id: Math.random().toString(36).slice(2, 8),
+    name: /iPad|Macintosh(?=.*Mobile)/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android' : 'Computer' };
+  write('shelfDevice', me);
+  let shelf = read('shelf', {}), tab = 'lib', status = 'Not synced yet', busy = false, fetching = false;
+  const hub = typeof remote === 'function';   // the Hub's Device page talks to your account through a bridge
+  const rpc = hub ? async (n, a) => { await connect(); return remote(n, a); } : (n, a) => call(n, a, 360000);
+  const dev = id => hub ? !/^[\w-]{25,}$/.test(id) : isLocal(id);
+  const got = new Set(read('shelfGot', []));   // copies downloaded here, removed again on close
+  const keepGot = () => write('shelfGot', [...got]);
+  const b64 = bytes => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1]); r.readAsDataURL(new Blob([bytes])); });
+  async function upload(e) {
+    const s = await rpc('shelfStart', { id: e.id, name: e.name });
+    if (s.have) return;
+    const data = new Uint8Array(await fetchPdf(e.id, false)), step = 2097152;
+    for (let from = 0; from < data.length; from += step) {
+      if (shelf[e.id].closed) return;
+      e.busy = 'Uploading ' + Math.round(100 * from / data.length) + '%'; draw();
+      await rpc('shelfPart', { id: e.id, url: s.url, from, size: data.length, data: await b64(data.subarray(from, from + step)) });
+    }
+    shelf[e.id].up = true;
+  }
+  async function fetchCopy(e) {
+    let out = null, from = 0;
+    do {
+      const r = await rpc('shelfGet', { id: e.id, from }), part = Uint8Array.from(atob(r.data), c => c.charCodeAt(0));
+      out = out || new Uint8Array(r.size); out.set(part, from); from += part.length;
+      e.busy = 'Downloading ' + Math.round(100 * from / r.size) + '%'; draw();
+      if (!part.length) throw new Error('Download stopped.');
+    } while (from < out.length);
+    if (await keep(e, '', out)) { got.add(e.id); keepGot(); }
+  }
+  async function forget(id) { if (got.delete(id)) { keepGot(); await drop(id); } }
+  const sig = t => [t.page, t.top, Math.round(t.y * 100), t.mode, t.scale].join();
+  // What this device had on start is not news, so it never overrides another device.
+  const seen = new Map(tabs.map(t => [t.id, sig(t)]));
+  let front = cur && cur.id;
+
+  const box = document.createElement('div'); box.id = 'shelf'; box.className = 'panel'; box.hidden = true; $('grip').before(box);
+  const btn = document.createElement('button'); btn.dataset.p = 'shelf'; btn.textContent = 'Shelf'; btn.title = 'Open on your devices';
+  document.querySelector('#side [data-p="saved"]').before(btn);
+  ICONS.shelf = 'M4 4v16M9 4v16M14 5l5 15M3 20h18'; icon(btn, 'shelf');
+  btn.addEventListener('click', () => { panel('shelf'); draw(); sync(); });
+
+  // Note what changed here since the last look.
+  function note() {
+    let changed = false;
+    const now = Date.now(), open = new Set(tabs.map(t => t.id));
+    tabs.forEach(t => {
+      const s = sig(t), turned = cur === t && front !== t.id, old = shelf[t.id];
+      if (seen.get(t.id) === s && !turned) { if (!old) shelf[t.id] = entry(t, 1); return; }
+      seen.set(t.id, s); shelf[t.id] = entry(t, now); changed = true;
+    });
+    seen.forEach((s, id) => {
+      if (open.has(id)) return;
+      seen.delete(id);
+      if (shelf[id] && !shelf[id].closed) { shelf[id] = { ...shelf[id], closed: true, at: now, by: me }; changed = true; }
+    });
+    front = cur && cur.id;
+    if (changed) write('shelf', shelf);
+    return changed;
+  }
+  function entry(t, at) {
+    const old = shelf[t.id] || {};
+    return { id: t.id, name: t.name, pdf: t.pdf, ...spotOf(t), ...viewOf(t), pages: t.doc ? t.doc.numPages : old.pages || 0, at, by: me };
+  }
+  const here = e => byId.has(e.id) || !!saved[e.id] || (!hub && !dev(e.id));
+  function place(e) {
+    const t = tabs.find(x => x.id === e.id);
+    places[e.id] = { ...spotOf(e), ...viewOf(e) };
+    if (t) { Object.assign(t, viewOf(e), spotOf(e)); seen.set(e.id, sig(t)); }
+  }
+  function openEntry(e) {
+    place(e);
+    openDoc({ id: e.id, name: e.name, pdf: e.pdf }, spotOf(e));
+    const t = tabs.find(x => x.id === e.id);
+    if (t) seen.set(e.id, sig(t));
+    front = e.id;
+  }
+  async function sync() {
+    if (busy) return;
+    busy = true; note();
+    try {
+      const all = await rpc('syncShelf', shelf);
+      note();   // anything done while waiting
+      Object.values(all).forEach(e => {
+        const mine = shelf[e.id];
+        if (mine && mine.at >= e.at) { mine.up = e.up; return; }
+        shelf[e.id] = e;
+        const t = tabs.find(x => x.id === e.id);
+        if (e.closed) { if (t) { seen.delete(e.id); closeTab(t); } forget(e.id); }
+        else if (t && t !== cur) place(e);   // never move the page you are reading
+      });
+      write('shelf', shelf);
+      status = 'Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch (e) { status = 'Offline or not synced: ' + e.message; }
+    busy = false; draw(); download();
+  }
+  // Upload open device files, then keep an offline copy of everything open. One at a time.
+  async function download() {
+    if (fetching || !navigator.onLine) return;
+    fetching = true;
+    for (const e of Object.values(shelf)) {
+      if (e.closed || !e.pdf) continue;
+      const open = tabs.some(t => t.id === e.id);
+      try {
+        if (dev(e.id) && open && !got.has(e.id) && !e.up) await upload(e);
+        else if (!saved[e.id] && (e.up || (!hub && !dev(e.id) && byId.has(e.id)))) {
+          if (!hub && !dev(e.id)) { const f = byId.get(e.id); e.busy = 'Downloading…'; draw(); await keep(f, f.modified, await fetchPdf(e.id, false)); }
+          else await fetchCopy(e);
+        }
+        delete e.error;
+      } catch (err) { e.error = err.message; }
+      delete e.busy; draw();
+    }
+    fetching = false;
+  }
+  function draw() {
+    if (box.hidden) return;
+    box.textContent = '';
+    const make = (tag, parent, text, cls) => { const x = document.createElement(tag); x.textContent = text || ''; if (cls) x.className = cls; parent.append(x); return x; };
+    const bar = make('div', box, '', 'sh-tabs');
+    [['lib', 'Library'], ['dev', 'Device']].forEach(([k, n]) => { make('button', bar, n, k === tab ? 'on' : '').onclick = () => { tab = k; draw(); }; });
+    make('p', box, status, 'sh-note');
+    const list = Object.values(shelf).filter(e => !e.closed && dev(e.id) === (tab === 'dev')).sort((a, b) => b.at - a.at);
+    if (!list.length) make('p', box, 'Nothing open.', 'sh-note');
+    list.forEach(e => {
+      const row = make('div', box, '', 'sh-row'), go = make('button', row, '', 'sh-go');
+      make('b', go, e.name);
+      make('span', go, 'Page ' + e.page + (e.pages ? ' of ' + e.pages + ' · ' + Math.round(100 * e.page / e.pages) + '%' : '') +
+        ' · ' + (e.by.id === me.id ? 'This device' : e.by.name) + (e.at > 1 ? ', ' + new Date(e.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''));
+      make('span', go, e.busy || e.error || (saved[e.id] ? 'Ready offline' : !here(e) ? 'Waiting for its copy' : 'On this device'));
+      go.disabled = !here(e);
+      go.onclick = () => openEntry(e);
+      const x = make('button', row, '×'); x.title = 'Close on all devices';
+      x.onclick = () => {
+        const t = tabs.find(y => y.id === e.id);
+        shelf[e.id] = { ...e, closed: true, at: Date.now(), by: me }; write('shelf', shelf);
+        if (t) { seen.delete(e.id); closeTab(t); }
+        forget(e.id); draw(); sync();
+      };
+    });
+  }
+  // On opening or coming back: go to the document last read on another device.
+  async function resume() {
+    await sync();
+    const last = Object.values(shelf).filter(e => !e.closed && e.at > 1).sort((a, b) => b.at - a.at)[0];
+    if (!last || last.by.id === me.id) return;
+    for (let i = 0; i < 40 && !here(last); i++) await new Promise(r => setTimeout(r, 500));   // the file list may still be loading
+    if (here(last)) openEntry(last);
+  }
+  const style = document.createElement('style');
+  style.textContent = '#shelf{overflow:auto;padding:8px}#shelf .sh-tabs{display:flex;gap:6px}#shelf .sh-tabs button{flex:1;padding:7px;border:1px solid var(--line,#d5dbe3);border-radius:8px;background:none;color:inherit}#shelf .sh-tabs .on{background:#1F3864;color:#fff}' +
+    '#shelf .sh-note{font-size:12px;opacity:.7}#shelf .sh-row{display:flex;border-top:1px solid var(--line,#d5dbe3)}#shelf .sh-row button{background:none;border:0;color:inherit;cursor:pointer;padding:9px 6px}' +
+    '#shelf .sh-go{flex:1;min-width:0;text-align:left;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}#shelf .sh-go span{font-size:12px;opacity:.7}#shelf .sh-go:disabled{opacity:.55}';
+  document.head.append(style);
+  let timer = 0;
+  setInterval(() => { if (note()) { clearTimeout(timer); timer = setTimeout(sync, 2500); } }, 2000);
+  setInterval(() => { if (!document.hidden) sync(); }, 60000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) sync(); else resume(); });
+  addEventListener('online', sync);
+  resume();
+})();
+</script>
 </body>
 </html>
