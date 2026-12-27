@@ -92,7 +92,7 @@ const allItem = menuItem($('down'), 'downAll', 'Download all', 'm_down', () => a
 menuItem(allItem, 'removeAll', 'Remove all', 'm_bin', removeAll);
 el('style', document.head, '', '#menu #removeAll,#menu #removeAll .ic{color:#c62828}');
 // Page box, search and arrows stay on the left. Pinned buttons wrap instead of scrolling sideways.
-el('style', document.head, '', '#tools #pageBox{margin-left:0}#tools #pinBar.inline{flex-wrap:wrap;justify-content:flex-end;overflow:visible}#tools,#tools #pdfTools{min-width:0}');
+el('style', document.head, '', '#tools #pageBox{margin-left:0}#tools #pinBar.inline{flex:none;justify-content:flex-end;overflow:visible}#tools #findWrap{min-width:180px}#tools,#tools #pdfTools{min-width:0}');
 // Bookmarks as one card per document; zoom controls stay visible on phones.
 el('style', document.head, '', `
 #marks>button{width:100%;min-height:40px;margin:0 0 10px;border:1px solid var(--line);border-radius:10px;box-shadow:none;font-weight:600;color:#0b57d0}
