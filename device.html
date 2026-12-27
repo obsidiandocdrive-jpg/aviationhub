@@ -9,7 +9,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/spark-md5/3.0.2/spark-md5.min.js"></script>
 <style>
-:root{--navy:#10324a;--bg:#e9edf0;--panel:#fff;--ink:#1b2b36;--mute:#647683;--line:#d5dde2;--blue:#1668a8;--mark:#f2b705}
+:root{--navy:#10324a;--bg:#e9edf0;--panel:#fff;--ink:#1b2b36;--mute:#647683;--line:#d5dde2;--blue:#1F3864;--mark:#f2b705}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{font:14px/1.45 'IBM Plex Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
@@ -67,14 +67,14 @@ aside{width:var(--sw,320px);position:relative;background:#f8fafd}
 #side{gap:2px;padding:8px 6px 4px;border:0}
 #side button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px;border:0;background:none;font-size:12px;min-width:0}
 #side .ic{width:52px;height:28px;padding:5px 17px;border-radius:14px}
-#side button:hover .ic{background:#e9eef6}#side .on .ic{background:#c2e7ff}
+#side button:hover .ic{background:#e9eef6}#side .on .ic{background:#E7EEFA}
 .ic{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;color:#5f6368}
 .ic.folder{fill:currentColor}.ic.pdf{color:#d93025}.ic.doc{color:#0b57d0}.ic.slides{color:#b06000}.ic.sheet{color:#188038}
 .panel{padding:6px 8px 16px}
 aside .row{gap:2px;border-radius:20px}
 aside .item{position:relative;border-radius:20px;padding:8px 10px 8px 42px;min-width:0}
 aside .item:hover,aside .panel>.row:hover{background:#e9eef6}
-aside .item.cur{background:#c2e7ff}
+aside .item.cur{background:#E7EEFA}
 aside .item>.ic{position:absolute;left:14px;top:9px}
 aside .item small{font-size:12px}
 aside .item.dir{padding-left:52px;font-weight:500}
@@ -84,11 +84,11 @@ aside .item.open>.chev{transform:rotate(90deg)}
 aside .kids{margin-left:14px;padding:0;border:0}
 aside .row>button:not(.item){border:0;background:none;border-radius:16px;min-width:32px;height:32px;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;color:var(--mute)}
 aside .row>button:not(.item):hover{background:#d3dbe5;color:var(--ink)}
-aside .row>input[type=checkbox]{order:5;width:16px;height:16px;margin:0 8px 0 4px;flex:none;accent-color:#0b57d0;cursor:pointer}
+aside .row>input[type=checkbox]{order:5;width:16px;height:16px;margin:0 8px 0 4px;flex:none;accent-color:#1F3864;cursor:pointer}
 aside .off>.item{text-decoration:none;opacity:.5}
 #marks>button{border-radius:18px;padding:7px 16px;margin:2px 0 8px;box-shadow:0 1px 3px #0002;border:0}
 #grip{position:absolute;top:0;bottom:0;right:-3px;width:7px;cursor:col-resize;touch-action:none;z-index:3}
-#grip:hover,#grip:focus-visible{background:#0b57d055}
+#grip:hover,#grip:focus-visible{background:#1F386455}
 @media(hover:hover){
 aside .tree-row>input:checked{opacity:0}
 aside .tree-row:hover>input:checked,aside .tree-row:focus-within>input:checked{opacity:1}
@@ -98,10 +98,10 @@ aside .tree-row:hover>input:checked,aside .tree-row:focus-within>input:checked{o
 header{background:#fff;color:var(--ink);border-bottom:1px solid var(--line);gap:12px;padding:10px 16px}
 header b{margin:0;font-size:18px;white-space:nowrap}
 #burger{color:var(--ink);border-radius:50%;padding:8px}#burger:hover{background:#e9eef6}
-.logo{width:34px;height:34px;border-radius:10px;background:#0b57d0;display:flex;align-items:center;justify-content:center;flex:none}
+.logo{width:34px;height:34px;border-radius:10px;background:#1F3864;display:flex;align-items:center;justify-content:center;flex:none}
 .logo svg{width:22px;height:22px;fill:#fff}
 .search{flex:1 1 220px;max-width:720px;margin:0 auto;display:flex;align-items:center;gap:4px;background:#e9eef6;border-radius:24px;padding:3px 10px 3px 6px;border:1px solid transparent}
-.search:focus-within{background:#fff;border-color:#0b57d0;box-shadow:0 1px 6px #0002}
+.search:focus-within{background:#fff;border-color:#1F3864;box-shadow:0 1px 6px #0002}
 .search button{border:0;background:none;padding:8px;border-radius:50%;display:flex}
 header #q{flex:1;width:auto;min-width:0;border:0;background:none;outline:0;padding:8px 0;font-size:15px}
 #side{flex:none;width:72px;flex-direction:column;align-items:stretch;gap:12px;padding:12px 4px;background:#f8fafd;border:0;border-right:1px solid var(--line);overflow-y:auto}
@@ -111,7 +111,7 @@ header #q{flex:1;width:auto;min-width:0;border:0;background:none;outline:0;paddi
 #heading{margin:0;padding:14px 18px 6px;font-size:16px;font-weight:600}
 #modes{display:flex;gap:6px;padding:2px 16px 6px}
 #modes button{border-radius:16px;padding:4px 12px;font-size:12px}
-#modes .on{background:#c2e7ff;border-color:#c2e7ff;font-weight:600}
+#modes .on{background:#E7EEFA;border-color:#E7EEFA;font-weight:600}
 @media(max-width:760px){#body{flex-direction:row}#side{width:60px}aside{left:60px;width:min(320px,calc(100% - 60px))}header b{font-size:16px}}
 .hits{margin:0 0 8px 20px;padding-left:8px;border-left:2px solid var(--line);color:var(--mute);font-size:12px}
 .hit{display:block;width:100%;text-align:left;margin:4px 0;padding:6px 8px;font-size:12px;overflow-wrap:anywhere}
@@ -132,7 +132,7 @@ header #q{flex:1;width:auto;min-width:0;border:0;background:none;outline:0;paddi
 #doc{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:600;font-size:13px}
 #count{border:1.5px solid var(--ink);border-radius:6px;padding:0 6px;font-size:12px;white-space:nowrap}
 #tabs{display:block;position:absolute;left:0;right:0;top:100%;z-index:7;max-height:60vh;overflow:auto;padding:6px;border:1px solid var(--line);border-radius:0 0 12px 12px;box-shadow:0 8px 24px #0003}
-#tabs .row{border-radius:8px}#tabs .row.on{background:#c2e7ff}
+#tabs .row{border-radius:8px}#tabs .row.on{background:#E7EEFA}
 #tabs button{border:0;border-radius:8px;background:none;white-space:normal}
 #tabs .name{flex:1;min-width:0;text-align:left;overflow-wrap:anywhere;padding:10px 8px}
 #tabs .row.on .name{font-weight:600}
@@ -141,7 +141,7 @@ body.reading #view{padding:6px}
 .group{margin:4px 0 10px}
 .gname{display:flex;gap:6px;align-items:flex-start;padding:4px 8px;font-size:12px;font-weight:600;color:var(--mute)}
 .gname>span:last-child{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
-.gname.cur{color:#0b57d0}
+.gname.cur{color:#1F3864}
 .gname .ob{margin-top:1px}
 aside .row.bmk{gap:0;border-radius:8px;margin:1px 0}
 aside .row.bmk:hover{background:#e9eef6}
@@ -165,7 +165,7 @@ body.icononly #side{width:56px}body.icononly #side button{font-size:0;gap:0;alig
 @media(max-width:760px){body.icononly #side{width:52px}body.icononly:not(.sbpin) aside{left:52px;width:min(320px,calc(100% - 52px))}}
 /* Toolbar: compact find box */
 #find{flex:0 1 210px;border-radius:18px;background:#e9eef6;border-color:transparent;padding:4px 12px}
-#find:focus{background:#fff;border-color:#0b57d0}
+#find:focus{background:#fff;border-color:#1F3864}
 #star{margin-left:auto}#shut{margin-left:auto}
 /* Icon menu */
 #menu{width:288px;max-width:calc(100vw - 16px);max-height:75vh;padding:10px;border-radius:16px;gap:4px}
@@ -175,7 +175,7 @@ body.icononly #side{width:56px}body.icononly #side button{font-size:0;gap:0;alig
 .grid.three{grid-template-columns:repeat(3,1fr)}
 #menu .grid button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 2px;border:0;border-radius:12px;text-align:center;font-size:11px;line-height:1.2;min-width:0}
 #menu .grid button:hover{background:#e9eef6}
-#menu .grid button.on,#menu .grid button.on .ic{background:#c2e7ff;color:#06375f}
+#menu .grid button.on,#menu .grid button.on .ic{background:#E7EEFA;color:#06375f}
 #menu .grid .ic{width:20px;height:20px}
 /* Floating page and zoom bar */
 main{position:relative}
@@ -209,7 +209,7 @@ aside .off>.item::after{content:' (excluded)';font-size:11px}
 #rowMenu{position:fixed;z-index:20;display:flex;flex-direction:column;min-width:200px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003}
 #rowMenu button{border:0;text-align:left;padding:10px 12px}#rowMenu button:hover{background:#e9eef6}
 .tools2{position:relative;display:flex;gap:6px;flex:none}.tools2>button{display:flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:50%}
-#choose{position:absolute;right:0;top:50px;z-index:10;width:210px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003}#choose button{display:block;width:100%;text-align:left;border:0}#choose button:hover{background:var(--bg)}#choose .on{background:#c2e7ff;font-weight:600}#choose hr{border:0;border-top:1px solid var(--line)}
+#choose{position:absolute;right:0;top:50px;z-index:10;width:210px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003}#choose button{display:block;width:100%;text-align:left;border:0}#choose button:hover{background:var(--bg)}#choose .on{background:#E7EEFA;font-weight:600}#choose hr{border:0;border-top:1px solid var(--line)}
 .gname small{flex:none;font-weight:400}
 #drive{display:none!important}#allow{margin:0 12px 8px}#exAdds{padding:0 12px}#exAdds[hidden],#exAdds [hidden]{display:none}
 </style>
@@ -217,7 +217,7 @@ aside .off>.item::after{content:' (excluded)';font-size:11px}
 <body>
 <header>
   <button id="burger" aria-label="Show or hide sidebar"></button>
-  <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" style="fill:none;stroke:#fff;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M4 5h16v11H4zM2 20h20"/></svg></span>
+  <span class="logo" aria-hidden="true">DE</span>
   <b>Device Explorer</b>
   <div class="search"><button id="go" aria-label="Search"></button><input id="q" type="search" placeholder="Search documents" aria-label="Search documents"></div>
   <span class="tools2"><button id="modeBtn" aria-haspopup="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg></button><button id="sortBtn" aria-haspopup="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg></button><div id="choose" role="menu" hidden></div></span>
@@ -2841,5 +2841,13 @@ addEventListener('touchmove', e => {
 })();
 </script>
 <script src="hub-hover.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Public+Sans:wght@400;500;600;700&display=swap">
+<style>
+body,button,input,select,textarea{font-family:'Public Sans',Arial,sans-serif!important}
+header b,#heading,#menu h3{font-family:'Barlow Semi Condensed','Arial Narrow',sans-serif!important}
+.logo{background:linear-gradient(145deg,#2a4a7f,#152a4e)!important;color:#fff;font:700 15px 'Public Sans',Arial,sans-serif}
+.tools2>button,.adds button,.adds button[data-icon],#pinSide,#ocrBtn,#allBtn,#modes button,#marks>button,.more{border-radius:8px!important}
+#menu h3{text-transform:none!important;letter-spacing:0!important}
+</style>
 </body>
 </html>
