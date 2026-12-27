@@ -58,7 +58,25 @@
   };
   $('shade').addEventListener('click', wake);
   $('close').addEventListener('click', wake);
+  // Ctrl + O, W and arrows pressed while the Hub itself has the keyboard go to the app on screen.
+  function reader(e) {
+    const mod = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey;
+    const code = mod && /^(KeyO|KeyW|ArrowLeft|ArrowRight)$/.test(e.code) ? e.code
+      : e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyW' ? 'KeyW' : '';
+    if (!code) return false;
+    if (code === 'KeyO') e.preventDefault();   // never the browser's own file window
+    const frame = frames[current()];
+    if (!frame || !$('side').hidden) return true;
+    e.preventDefault();
+    frame.focus({ preventScroll: true });
+    try {
+      const w = frame.contentWindow, key = { KeyO: 'o', KeyW: 'w' }[code] || code;
+      w.document.body.dispatchEvent(new w.KeyboardEvent('keydown', { key, code, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, bubbles: true, cancelable: true }));
+    } catch (err) { post({ hubFocus: 1 }); pass('Ctrl' + code); }   // the library is on another site
+    return true;
+  }
   addEventListener('keydown', e => {
+    if (reader(e)) return;
     const app = e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && /^Digit([1-4])$/.exec(e.code);
     if (app) { e.preventDefault(); if (!e.repeat) hubKey(Number(app[1])); return; }
     if (e.ctrlKey || e.altKey || e.metaKey) return;
