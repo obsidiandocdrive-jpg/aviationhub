@@ -223,3 +223,31 @@ addEventListener('keydown', e => {
   e.preventDefault(); e.stopPropagation();
   if (!e.repeat) icon.click();
 }, true);
+
+// ? shows the key list; ? or Esc closes it.
+(() => {
+  const groups = [
+    ['Move and zoom', [['← →', 'Previous or next page (a wide page scrolls sideways first)'], ['↑ ↓', 'Scroll the document'], ['- =', 'Zoom out or in'], ['0', 'Reset zoom'], ['Ctrl + wheel', 'Zoom the document']]],
+    ['Search and help', [['\\', 'Cursor in the search box'], ['Enter', 'Next match while in Find (Shift + Enter: previous)'], ['Esc', 'Clear the search box and leave it'], ['Ctrl + A', 'Select the text of the current page'], ['?', 'Show this list']]],
+    ['Left icons', [['1 … 5', 'Open the icon at that position, top to bottom']]],
+    ['Number pad (inside the Hub)', [['0', 'Show or hide the sidebar'], ['1 … 4', 'Switch app']]]
+  ];
+  const box = document.createElement('dialog');
+  box.id = 'keyHelp';
+  box.innerHTML = '<div class="kh"><h3>Keyboard shortcuts</h3><button type="button" autofocus>Close</button></div><div class="kg">' +
+    groups.map(([name, rows]) => '<section><h4>' + name + '</h4>' + rows.map(([k, t]) => '<div><span><kbd>' + k + '</kbd></span>' + t + '</div>').join('') + '</section>').join('') + '</div>';
+  const style = document.createElement('style');
+  style.textContent = '#keyHelp{box-sizing:border-box;width:min(760px,calc(100% - 24px));max-height:calc(100% - 24px);padding:16px;border:1px solid var(--line,#d5dbe3);border-radius:12px;background:var(--panel,#fff);color:var(--ink,#1b2b36);font:14px/1.45 system-ui,sans-serif}' +
+    '#keyHelp::backdrop{background:#0006}#keyHelp .kh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}#keyHelp h3,#keyHelp h4{margin:0}#keyHelp h4{margin-bottom:6px}' +
+    '#keyHelp .kg{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:12px}#keyHelp section{border:1px solid var(--line,#d5dbe3);border-radius:8px;padding:10px 12px}' +
+    '#keyHelp section div{display:flex;gap:10px;padding:5px 0;border-top:1px solid var(--line,#d5dbe3)}#keyHelp section span{flex:none;width:108px}#keyHelp kbd{display:inline-block;min-width:24px;padding:0 7px;border-radius:4px;background:#1F3864;color:#fff;text-align:center;font:600 12px/20px system-ui,sans-serif}';
+  document.head.append(style); document.body.append(box);
+  box.querySelector('button').onclick = () => box.close();
+  box.onclick = e => { if (e.target === box) box.close(); };
+  addEventListener('keydown', e => {
+    if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!box.open && (e.target.closest('textarea, select, [contenteditable], input:not([type=range]):not([type=checkbox])') || document.querySelector('dialog[open]'))) return;
+    e.preventDefault(); e.stopPropagation();
+    box.open ? box.close() : box.showModal();
+  }, true);
+})();
