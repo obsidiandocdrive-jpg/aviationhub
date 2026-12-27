@@ -543,7 +543,7 @@ ${b} :is(header,#side,aside,#switch,#tools,#tabs,#menu,#rowMenu,#choose,#anPop){
 ${b} :is(.search,.search:focus-within,#find,#find:focus){background:${soft};color:${ink}}
 ${b} :is(#burger){color:${ink}}
 ${b} :is(#burger:hover,aside .item:hover,aside .panel>.row:hover,#side button:hover .ic,#menu .grid button:hover,#rowMenu button:hover,#choose button:hover){background:${soft}}
-${b} :is(aside .item.cur,#tabs .row.on,#modes .on,#menu .grid button.on,#menu .grid button.on .ic,#choose .on,.antabs .on){background:${sel};color:${ink}}
+${b} :is(aside .item.cur,#tabs .row.on,#modes .on,#menu .grid button.on,#menu .grid button.on .ic,#choose .on,.antabs .on,#shelf .sh-tabs .on){background:${sel};color:${ink}}
 :where(${b}) .ic{color:${mute}}`;
   }).join('\n') + `
 body:is([data-theme=dark],[data-theme=black]){color-scheme:dark}
