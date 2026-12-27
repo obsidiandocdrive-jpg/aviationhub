@@ -19,7 +19,13 @@
     const frame = frames[current()];
     if (!frame || !$('side').hidden) return;
     frame.focus({ preventScroll: true });
-    post({ hubFocus: 1 });   // Apps Script apps sit a few frames deeper: the app takes the focus itself
+    // Firefox drops a hand-over made in the same moment as the switch, so it is made a little later.
+    // Apps Script apps sit a few frames deeper: the app then takes the focus itself.
+    setTimeout(() => {
+      if (frames[current()] !== frame || !$('side').hidden) return;   // switched again, or the menu is open
+      frame.focus({ preventScroll: true });
+      post({ hubFocus: 1 });
+    }, 150);
   }
   const showApp = show;
   show = i => { showApp(i); if (apps[i] && !apps[i].newTab) wake(); };
