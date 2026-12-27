@@ -199,3 +199,27 @@ body.sbpin #pinSide{width:30px;height:30px;right:70px}body.sbpin #ocrBtn{width:3
   }, true);
   $('view').addEventListener('pointerdown', () => { const a = document.activeElement; if (a && a.matches('input, select')) a.blur(); }, true);
 })();
+
+// \ goes to the search box; Esc clears the search box and leaves it.
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if (e.key === '\\' && !t.closest('textarea, select, dialog, [contenteditable], input:not([type=range]):not([type=checkbox])')) {
+    e.preventDefault(); e.stopPropagation(); $('q').focus(); $('q').select();
+  } else if (e.key === 'Escape' && (t.id === 'q' || t.id === 'find')) {
+    e.preventDefault();
+    if (t.value) { t.value = ''; t.dispatchEvent(new Event('input')); }
+    t.blur();
+    document.querySelectorAll('.srch').forEach(x => x.classList.remove('srch'));
+  }
+}, true);
+
+// Number row 1, 2, 3... opens the icons of the left strip, top to bottom. The number pad keeps its own jobs.
+addEventListener('keydown', e => {
+  const m = /^Digit([1-9])$/.exec(e.code || '');
+  if (!m || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.target.closest('textarea, select, dialog, [contenteditable], input:not([type=range]):not([type=checkbox])')) return;
+  const icon = [...document.querySelectorAll('#side [data-p]')].filter(b => !b.hidden && getComputedStyle(b).display !== 'none')[m[1] - 1];
+  if (!icon) return;
+  e.preventDefault(); e.stopPropagation();
+  if (!e.repeat) icon.click();
+}, true);
