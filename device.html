@@ -2708,7 +2708,8 @@ setInterval(checkIndex, 600000);
 function loadIndex() {
   cachedIndex.catch(() => {}).then(() => server('getIndex', builtAt(shown), json => { show(json); updateSaved(); }, e => note(e.message)));
 }
-window.addEventListener('error', e => say('App error: ' + e.message));
+// The ResizeObserver notice only means a resize waited for the next frame.
+window.addEventListener('error', e => { if (!String(e.message).includes('ResizeObserver loop')) say('App error: ' + e.message); });
 window.addEventListener('unhandledrejection', e => say('App error: ' + (e.reason && e.reason.message || e.reason)));
 const builtAt = json => (/^\{"built":"([^"]*)"/.exec(json) || [])[1] || '';
 const cachedIndex = store('index').then(json => { if (!shown) show(json); });
