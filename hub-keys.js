@@ -63,6 +63,22 @@
     const mod = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey;
     const code = mod && /^(KeyO|KeyW|ArrowLeft|ArrowRight)$/.test(e.code) ? e.code
       : e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === 'KeyW' ? 'KeyW' : '';
+    // Zoom and turn keys have to be handed to the Device page too.
+    const plain = !e.ctrlKey && !e.metaKey && !e.altKey && $('side').hidden && !e.target.closest('input, textarea, select')
+      && /^(Minus|Equal|Digit0|BracketLeft|BracketRight)$/.test(e.code) ? e.code : '';
+    if (plain) {
+      const frame = frames[current()];
+      if (!frame) return false;
+      try {
+        const w = frame.contentWindow;
+        w.document.body.dispatchEvent(new w.KeyboardEvent('keydown', { key: e.key, code: plain, bubbles: true, cancelable: true }));
+      } catch (err) {
+        if (!plain.startsWith('Bracket')) return false;   // zoom is already passed on below
+        post({ hubFocus: 1 }); pass('Key' + plain);
+      }
+      e.preventDefault(); frame.focus({ preventScroll: true });
+      return true;
+    }
     if (!code) return false;
     if (code === 'KeyO') e.preventDefault();   // never the browser's own file window
     const frame = frames[current()];
