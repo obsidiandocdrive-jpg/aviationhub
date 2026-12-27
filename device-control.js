@@ -125,7 +125,7 @@ body.reading #view{padding-bottom:6px}`);
     perPage(t, t.word).then(all => {
       if (mine !== asked) return;
       const before = all.slice(0, hit.page - 1).reduce((a, b) => a + b, 0);
-      put('Match ' + (before + hit.k + 1) + ' of ' + all.reduce((a, b) => a + b, 0));
+      put((before + hit.k + 1) + ' of ' + all.reduce((a, b) => a + b, 0));
     }, () => { if (mine === asked) put(''); });
   };
   new MutationObserver(show).observe(msg, { childList: true }); show();
