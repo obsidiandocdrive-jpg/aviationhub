@@ -1,5 +1,5 @@
 // Opens the Hub from this device's copy, then fetches any newer files for the next start.
-const CACHE = 'hub-v4';
+const CACHE = 'hub-v5';
 const FILES = ['./', 'hub-search.js', 'hub-hover.js', 'hub-names.js', 'manifest.json', 'hub-192.png',
   'device.html', 'device-notes.js', 'hub-device.js',
   // The PDF reader, so documents open without a connection.
