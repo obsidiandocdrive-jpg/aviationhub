@@ -157,9 +157,12 @@ aside .row.bmk>.item{display:flex;align-items:baseline;gap:8px;padding:6px 8px 6
 /* Left rail */
 #side button{gap:3px;color:var(--mute);font-weight:500}
 #side .ic{width:40px;height:40px;padding:10px;border-radius:11px;color:inherit;transition:background .15s,color .15s}
-#side button:hover .ic{background:#e3ebf7;color:#0b57d0}
-#side .on{color:#0b57d0}
-#side .on .ic,#side .on:hover .ic{background:#0b57d0;color:#fff;box-shadow:0 2px 6px #0b57d055}
+#side button:hover .ic{background:#E7EEFA;color:#1F3864}
+#side .on{color:#1F3864}
+#side .on .ic,#side .on:hover .ic{background:#E7EEFA;color:#1F3864}
+/* Sort menu > Icons only: the names stay as hover text and for screen readers */
+body.icononly #side{width:56px}body.icononly #side button{font-size:0;gap:0;align-items:center}
+@media(max-width:760px){body.icononly #side{width:52px}body.icononly:not(.sbpin) aside{left:52px;width:min(320px,calc(100% - 52px))}}
 /* Toolbar: compact find box */
 #find{flex:0 1 210px;border-radius:18px;background:#e9eef6;border-color:transparent;padding:4px 12px}
 #find:focus{background:#fff;border-color:#0b57d0}
@@ -884,8 +887,15 @@ function matchingTree(box) {
   };
   return walk(box, 0);
 }
+let iconsOnly = load('iconsOnly', false);
+function showStrip() {
+  document.body.classList.toggle('icononly', iconsOnly);
+  document.querySelectorAll('#side button').forEach(b => { if (!b.title) b.title = b.textContent.replace(/\d+$/, '').trim(); });
+}
+showStrip(); setTimeout(showStrip, 1000);   // again once the later buttons (Notes, Activity) exist
 $('sortBtn').onclick = () => choose($('sortBtn'), [[SORTS, sortBy, v => { sortBy = v; resort(); }],
-  [[[false, 'Ascending'], [true, 'Descending']], sortDesc, v => { sortDesc = v; resort(); }]]);
+  [[[false, 'Ascending'], [true, 'Descending']], sortDesc, v => { sortDesc = v; resort(); }],
+  [[[false, 'Icons with text'], [true, 'Icons only']], iconsOnly, v => { iconsOnly = v; keepLocal('iconsOnly', v); showStrip(); }]]);
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.tools2')) $('choose').hidden = true; });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $('choose').hidden = true; });
 // Does a file name match, under the chosen mode?
