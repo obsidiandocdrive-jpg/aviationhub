@@ -2856,19 +2856,23 @@ header b,#heading,#menu h3{font-family:'Barlow Semi Condensed','Arial Narrow',sa
 </style>
 <style>
 /* phones: search as in Aviation Library - an icon in the top line, the grey box opens in a second line */
-#srBtn,#srX,#srC,#hubSw{display:none}
+#srBtn,#srX,#srC,#srP,#srN,#srCnt,#hubSw{display:none}
 @media(max-width:600px){
 header{gap:6px}
 header b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 header #srBtn,header .tools2>button{display:flex;align-items:center;justify-content:center;flex:none;width:38px;height:38px;padding:0;border:1px solid #dde3ee;border-radius:50%!important}
 header:not(.srch) .search{display:none}
-header.srch .search{order:9;flex:1 1 calc(100% - 40px);min-width:0;max-width:none;height:40px;margin:0 0 0 -6px;padding:0 4px 0 0;border:0;border-radius:10px!important;background:#e9edf0;box-shadow:none}
+header.srch .search{order:9;flex:1 1 calc(100% - 132px);min-width:0;max-width:none;height:40px;margin:0 0 0 -6px;padding:0 4px 0 0;border:0;border-radius:10px!important;background:#e9edf0;box-shadow:none}
 header.srch .search:focus-within{box-shadow:inset 0 0 0 2px #1f3a5f}
 header.srch #q::-webkit-search-cancel-button{display:none}
 header.srch #srC{display:flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;padding:0;color:#5f6b7a}
 header.srch #q:placeholder-shown~#srC{display:none}
 header.srch #go{display:none}
 header.srch #q{height:100%;padding:0 8px 0 12px;font:400 16px 'Public Sans',Arial,sans-serif}
+header.srch #srP,header.srch #srN{order:10;display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;padding:0;border:0;background:none;color:#5f6b7a}
+header.srch #srP:disabled,header.srch #srN:disabled{opacity:.35}
+header.srch #srCnt{display:block;flex:none;white-space:nowrap;font-size:12px;color:#5f6b7a}
+aside .panel button.item.srsel{background:#fff06a!important;color:#000;outline:2px solid #ff9632;outline-offset:-2px}
 header.srch #srX{order:10;display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;margin-right:-6px;padding:0;border:0;background:none;color:#5f6b7a}
 header.srch #srBtn{background:#e8eef8;border-color:#1f3a5f}
 }
@@ -2887,6 +2891,40 @@ header.srch #srBtn{background:#e8eef8;border-color:#1f3a5f}
   const clear = make('srC', 'Clear search', 'M5 5l14 14M19 5L5 19');
   tools.before(open); head.append(shut); q.after(clear);
   q.placeholder = matchMedia('(max-width:600px)').matches ? 'Search' : q.placeholder;
+  // Up and down select the matching files one by one; Enter opens the selected one.
+  const prev = make('srP', 'Previous match', 'M6 15l6-6 6 6'), next = make('srN', 'Next match', 'M6 9l6 6 6-6');
+  const count = document.createElement('span'); count.id = 'srCnt'; count.setAttribute('role', 'status');
+  head.insertBefore(prev, shut); head.insertBefore(next, shut); clear.before(count);
+  let picked = null;
+  const rows = () => q.value.trim().length < 2 ? [] : [...document.querySelectorAll('aside .panel:not([hidden]) button.item[data-id]')].filter(x => x.getClientRects().length);
+  const current = list => list.findIndex(x => picked && x.dataset.id === picked);
+  const paint = () => {
+    const list = rows(), at = current(list);
+    list.forEach((x, i) => { if (x.classList.contains('srsel') !== (i === at)) x.classList.toggle('srsel', i === at); });
+    const text = q.value.trim().length < 2 ? '' : !list.length ? 'No match' : at < 0 ? list.length + (list.length === 1 ? ' match' : ' matches') : (at + 1) + ' of ' + list.length;
+    if (count.textContent !== text) count.textContent = text;
+    prev.disabled = next.disabled = !list.length;
+  };
+  const step = d => {
+    if (document.body.classList.contains('nosb')) sidebar(true);
+    const list = rows(); if (!list.length) return;
+    const at = current(list), to = at < 0 ? (d > 0 ? 0 : list.length - 1) : (at + d + list.length) % list.length;
+    picked = list[to].dataset.id; paint(); list[to].scrollIntoView({ block: 'nearest' });
+  };
+  [[prev, -1], [next, 1]].forEach(([b, d]) => {
+    b.onpointerdown = e => e.preventDefault();   // the keyboard stays as it is
+    b.onclick = () => step(d);
+  });
+  q.addEventListener('input', () => { picked = null; paint(); });
+  q.addEventListener('keydown', e => {
+    const list = rows(), at = current(list);
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); step(e.key === 'ArrowDown' ? 1 : -1); }
+    else if (e.key === 'Enter' && at >= 0) { e.preventDefault(); e.stopImmediatePropagation(); q.blur(); list[at].click(); }
+  }, true);
+  let due = 0;
+  new MutationObserver(() => { if (!due) due = requestAnimationFrame(() => { due = 0; paint(); }); })
+    .observe(document.querySelector('aside'), { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  paint();
   clear.onclick = () => { q.value = ''; q.dispatchEvent(new Event('input')); focus(); };
   const focus = q.focus.bind(q);
   q.focus = o => { head.classList.add('srch'); focus(o); };
