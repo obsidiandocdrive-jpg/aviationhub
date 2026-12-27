@@ -3132,5 +3132,17 @@ header .tools2{order:3}
   resume();
 })();
 </script>
+<style>
+/* One look for the Search, Notes and Shelf tabs */
+body aside :is(#modes,#shelf .sh-tabs,.antabs){display:flex;gap:6px;margin:0 0 8px;padding:0}
+body aside #modes#modes{padding:0 8px;margin:0}
+body aside :is(#modes,#shelf .sh-tabs,.antabs) button{flex:1;padding:7px;font-size:13px;border:1px solid var(--line);border-radius:8px!important;background:none;color:inherit}
+body aside :is(#modes,#shelf .sh-tabs,.antabs) button.on{background:#E7EEFA;border-color:#E7EEFA;color:#1b2b36;font-weight:600}
+/* Local: add button sits beside the heading, like the other sections */
+body aside #device .adds{position:absolute;top:8px;right:10px;margin:0}
+body aside #device .adds button[data-icon]{width:38px;height:38px;padding:8px;border:0;background:none}
+body.sbpin aside #device .adds{right:6px}
+body.sbpin aside #device .adds button[data-icon]{width:30px;height:30px;padding:4px}
+</style>
 </body>
 </html>
