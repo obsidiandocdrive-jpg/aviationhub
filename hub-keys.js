@@ -57,6 +57,16 @@
     if (e.key === 'Escape') wake();
     if (e.code === 'NumpadDecimal' && !e.repeat && !e.target.closest('input, textarea, select')) { e.preventDefault(); toggleMenu(); }
     if (!$('side').hidden || e.target.closest('input, textarea, select')) return;
+    // \ goes to the search box of the app on screen.
+    if (e.key === '\\') {
+      e.preventDefault(); wake();
+      const frame = frames[current()];
+      try {
+        const q = frame && frame.contentDocument && frame.contentDocument.getElementById('q');   // the Device page
+        if (q) { q.focus(); q.select(); return; }
+      } catch (err) {}
+      return pass('Backslash');
+    }
     const zoom = e.code !== 'Numpad0' && { '-': 'Minus', '_': 'Minus', '=': 'Equal', '+': 'Equal', '0': 'Digit0' }[e.key];
     if (zoom || /^Arrow(Left|Right|Up|Down)$/.test(e.code)) { e.preventDefault(); pass(zoom || e.code); }
   });
