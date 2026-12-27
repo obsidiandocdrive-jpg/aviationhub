@@ -214,6 +214,10 @@ aside .off>.item::after{content:' (excluded)';font-size:11px}
 .gname small{flex:none;font-weight:400}
 #drive{display:none!important}#allow{margin:0 12px 8px}#exAdds{padding:0 12px}#exAdds[hidden],#exAdds [hidden]{display:none}
 </style>
+<style id="flowFind">
+::highlight(pdffind){background:#ffe14d;color:#000}
+::highlight(pdfnow){background:#ff9d2e;color:#000}
+</style>
 </head>
 <body>
 <header>
@@ -2025,6 +2029,7 @@ function drawFlow(t, run) {
     d.textContent = ''; d.append(...nodes); d.style.height = ''; d.done = true;
     if (d.n < t.top) v.scrollTop += d.offsetHeight - before;
     else if (d.n === t.top && !d.placed) { d.placed = true; jump(t); }
+    paintFlow(t, d); if (t.seek === d.n) seekFlow(t);
   }), { root: v, rootMargin: '900px 0px' });
   jump(t);
   pages.forEach(d => watcher.observe(d));
@@ -2038,7 +2043,7 @@ async function draw() {
   if (run !== drawing) return;
   t.top = Math.min(Math.max(1, t.top || t.page), t.doc.numPages);
   document.querySelectorAll('[data-fit]').forEach(b => b.classList.toggle('on', b.dataset.fit === t.mode));
-  if (isFlow(t.mode)) { fitLeft = null; t.goal = null; return drawFlow(t, run); }
+  if (isFlow(t.mode)) { fitLeft = null; if (t.goal) t.seek = t.goal.page; t.goal = null; return drawFlow(t, run); }
   const size = (await t.doc.getPage(t.top)).getViewport({ scale: 1 });
   const { width, left } = await pageWidth(t, size);
   if (run !== drawing) return;
@@ -2207,7 +2212,7 @@ function move(n, y = 0) {
 }
 // Scroll so that one match sits a third of the way down the screen.
 async function showMatch(t, n, k) {
-  if (isFlow(t.mode)) return move(n);   // text is re-wrapped, so go to the page
+  if (isFlow(t.mode)) { t.seek = n; move(n); return seekFlow(t); }
   const run = drawing, found = await matches(t, n, t.word), p = await t.doc.getPage(n), d = pages[n - 1];
   if (run !== drawing || !d || !found[k]) return;
   const vp = p.getViewport({ scale: parseFloat(d.style.width) / p.getViewport({ scale: 1 }).width });
@@ -2235,7 +2240,44 @@ async function matches(t, n, word) {
   return found;
 }
 const ruler = document.createElement('canvas').getContext('2d');
+// Reflow has no page coordinates, so matches are marked in the text itself.
+function paintFlow(t, d) {
+  const word = t.word; let text = '', last = null, n; const map = []; d.hits = [];
+  const w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT);
+  while (word && (n = w.nextNode())) {
+    const block = n.parentElement.closest('p,div,li,td,th,h1,h2,h3,h4');
+    if (last && block !== last && !text.endsWith(' ')) { text += ' '; map.push(null); }
+    last = block;
+    for (let i = 0; i < n.length; i++) {
+      let ch = n.data[i];
+      if (ch === '\u00ad') continue;
+      if (/\s/.test(ch)) { if (!text || text.endsWith(' ')) continue; ch = ' '; }
+      text += ch.toLowerCase().charAt(0); map.push([n, i]);
+    }
+  }
+  for (let at = word ? text.indexOf(word) : -1; at >= 0; at = text.indexOf(word, at + word.length)) {
+    const a = map[at], b = map[at + word.length - 1], r = document.createRange();
+    r.setStart(a[0], a[1]); r.setEnd(b[0], b[1] + 1); d.hits.push(r);
+  }
+  markFlow(t);
+}
+const nowIn = (t, d) => t.hit && t.hit.page === d.n && d.hits && d.hits.length ? d.hits[Math.min(t.hit.k, d.hits.length - 1)] : null;
+function markFlow(t) {
+  if (!window.Highlight || !CSS.highlights) return;
+  const all = new Highlight(), now = new Highlight();
+  pages.forEach(d => { const cur = nowIn(t, d); (d.hits || []).forEach(r => (r === cur ? now : all).add(r)); });
+  CSS.highlights.set('pdffind', all); CSS.highlights.set('pdfnow', now);
+}
+// Bring the current match a third of the way down, once its page has been reflowed.
+function seekFlow(t) {
+  const d = t.seek && pages[t.seek - 1];
+  if (!d || !d.done) return;
+  t.seek = null; paintFlow(t, d);
+  const r = nowIn(t, d), v = $('view');
+  if (r) v.scrollTop += r.getBoundingClientRect().top - v.getBoundingClientRect().top - v.clientHeight / 3;
+}
 async function paint(t, d) {
+  if (d.classList.contains('flow')) return paintFlow(t, d);
   const word = t.word, vp = d.vp;
   d.querySelectorAll('.hl').forEach(h => h.remove());
   if (!word || !vp) return;
