@@ -2854,5 +2854,51 @@ header b,#heading,#menu h3{font-family:'Barlow Semi Condensed','Arial Narrow',sa
 /* one search shape in every app */
 .search,.search:focus-within{border-radius:10px!important}
 </style>
+<style>
+/* phones: search as in Aviation Library - an icon in the top line, the grey box opens in a second line */
+#srBtn,#srX,#hubSw{display:none}
+@media(max-width:600px){
+header{gap:6px}
+header b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+header #srBtn,header .tools2>button{display:flex;align-items:center;justify-content:center;flex:none;width:38px;height:38px;padding:0;border:1px solid #dde3ee;border-radius:50%!important}
+header:not(.srch) .search{display:none}
+header.srch .search{order:9;flex:1 1 calc(100% - 52px);min-width:0;max-width:none;height:40px;margin:0;padding:0;border-radius:10px!important}
+header.srch .search:not(:focus-within){background:#e9edf0}
+header.srch #go{display:none}
+header.srch #q{height:100%;padding:0 12px;font-size:16px}
+header.srch #srX{order:10;display:flex;align-items:center;justify-content:center;flex:none;width:40px;height:40px;padding:0;border:0;background:none}
+header.srch #srBtn{background:#e8eef8;border-color:#1f3a5f}
+}
+#hubSw{position:fixed;right:10px;bottom:10px;z-index:5;width:34px;height:34px;padding:0;place-items:center;border:1px solid #d9dee7;border-radius:8px;background:#ffffffeb;box-shadow:0 1px 3px #0f172a1f;opacity:.6}
+#hubSw svg{width:18px;height:18px;fill:#1f3864}
+</style>
+<script>
+(() => {
+  const head = document.querySelector('body > header'), q = $('q'), tools = head.querySelector('.tools2');
+  const make = (id, label, path) => {
+    const b = document.createElement('button'); b.id = id; b.type = 'button'; b.title = label; b.setAttribute('aria-label', label);
+    b.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="' + path + '"/></svg>';
+    return b;
+  };
+  const open = make('srBtn', 'Search', 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4'), shut = make('srX', 'Close search', 'M5 5l14 14M19 5L5 19');
+  tools.before(open); head.append(shut);
+  const focus = q.focus.bind(q);
+  q.focus = o => { head.classList.add('srch'); focus(o); };
+  const close = () => {
+    head.classList.remove('srch'); q.blur();
+    if (q.value) { q.value = ''; q.dispatchEvent(new Event('input')); }
+  };
+  open.onclick = () => { if (head.classList.contains('srch')) close(); else q.focus(); };
+  shut.onclick = close;
+  if (q.value) head.classList.add('srch');
+
+  // Inside the Hub: the app switch button is also drawn here, at the same place as the Hub's own.
+  if (window.top !== window && parent.hubDot) {
+    const b = document.createElement('button'); b.id = 'hubSw'; b.type = 'button'; b.title = 'Switch app'; b.setAttribute('aria-label', b.title);
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>';
+    b.style.display = 'grid'; b.onclick = () => parent.hubDot(); document.body.append(b);
+  }
+})();
+</script>
 </body>
 </html>
