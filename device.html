@@ -3047,6 +3047,24 @@ header .tools2{order:3}
     if (t) seen.set(e.id, sig(t));
     front = e.id;
   }
+  // Another device moved on in the PDF on screen: ask, never jump.
+  let asked = null;
+  const passed = new Set();
+  const unoffer = () => { if (asked) asked.bar.remove(); asked = null; };
+  function offer(e) {
+    const key = e.id + ':' + e.at;
+    if (!cur || cur.id !== e.id || e.closed || e.by.id === me.id || e.page === cur.page || passed.has(key)) return;
+    unoffer();
+    const bar = document.createElement('div'); bar.id = 'sh-next'; bar.setAttribute('role', 'status');
+    const add = (tag, text) => { const x = document.createElement(tag); x.textContent = text; bar.append(x); return x; };
+    add('span', 'Continue from page ' + e.page + ' (' + e.by.name + ')?');
+    add('button', 'Go').onclick = () => { unoffer(); openDoc({ id: e.id, name: e.name, pdf: e.pdf }, spotOf(e)); };
+    add('button', 'Stay').onclick = () => { passed.add(key); unoffer(); };
+    document.body.append(bar);
+    asked = { bar, id: e.id, page: cur.page };
+  }
+  // Turning a page or changing PDF answers the question.
+  setInterval(() => { if (asked && (!cur || cur.id !== asked.id || cur.page !== asked.page)) unoffer(); }, 1000);
   async function sync() {
     if (busy) return;
     busy = true; note();
@@ -3060,6 +3078,7 @@ header .tools2{order:3}
         const t = tabs.find(x => x.id === e.id);
         if (e.closed) { if (t) { seen.delete(e.id); closeTab(t); } forget(e.id); }
         else if (t && t !== cur) place(e);   // never move the page you are reading
+        else if (t) offer(e);
       });
       write('shelf', shelf);
       status = 'Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -3120,10 +3139,12 @@ header .tools2{order:3}
     const last = Object.values(shelf).filter(e => !e.closed && e.at > 1).sort((a, b) => b.at - a.at)[0];
     if (!last || last.by.id === me.id) return;
     for (let i = 0; i < 40 && !here(last); i++) await new Promise(r => setTimeout(r, 500));   // the file list may still be loading
-    if (here(last)) openEntry(last);
+    if (!here(last)) return;
+    if (cur && cur.id === last.id) offer(last); else openEntry(last);
   }
   const style = document.createElement('style');
-  style.textContent = '#shelf{overflow:auto;padding:8px}#shelf .sh-tabs{display:flex;gap:6px}#shelf .sh-tabs button{flex:1;padding:7px;border:1px solid var(--line,#d5dbe3);border-radius:8px;background:none;color:inherit}#shelf .sh-tabs .on{background:#1F3864;color:#fff}' +
+  style.textContent = '#sh-next{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 24px);padding:8px 8px 8px 14px;background:var(--panel,#fff);color:var(--ink,#1b2b36);border:1px solid var(--line,#d5dbe3);border-radius:10px;box-shadow:0 6px 20px #0004}#sh-next button{flex:none}' +
+    '#shelf{overflow:auto;padding:8px}#shelf .sh-tabs{display:flex;gap:6px}#shelf .sh-tabs button{flex:1;padding:7px;border:1px solid var(--line,#d5dbe3);border-radius:8px;background:none;color:inherit}#shelf .sh-tabs .on{background:#1F3864;color:#fff}' +
     '#shelf .sh-note{font-size:12px;opacity:.7}#shelf .sh-row{display:flex;border-top:1px solid var(--line,#d5dbe3)}#shelf .sh-row button{background:none;border:0;color:inherit;cursor:pointer;padding:9px 6px}' +
     '#shelf .sh-go{flex:1;min-width:0;text-align:left;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}#shelf .sh-go span{font-size:12px;opacity:.7}#shelf .sh-go:disabled{opacity:.55}';
   document.head.append(style);
@@ -3132,6 +3153,7 @@ header .tools2{order:3}
   setInterval(() => { if (!document.hidden) sync(); }, 60000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) sync(); else resume(); });
   addEventListener('online', sync);
+  addEventListener('focus', sync);   // switching windows on a computer
   resume();
 })();
 </script>
