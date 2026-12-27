@@ -3181,5 +3181,65 @@ addEventListener('keydown', e => {
   select(tabs[(tabs.indexOf(cur) + step + tabs.length) % tabs.length]);
 }, true);
 </script>
+<script>
+// Ctrl + O: quick open with live filtering. Ctrl + W or Alt + W: close the open document.
+(() => {
+  const box = document.createElement('dialog'); box.id = 'qo'; box.setAttribute('aria-label', 'Open a file');
+  box.innerHTML = '<input type="search" placeholder="Type a file name" aria-label="File name" autocomplete="off" spellcheck="false"><div role="listbox"></div>';
+  document.body.append(box);
+  document.head.appendChild(document.createElement('style')).textContent = '#qo{width:min(640px,calc(100% - 24px));margin:12vh auto auto;padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);box-shadow:0 16px 48px #0006}#qo::backdrop{background:#0f172a59}#qo input{width:100%;font-size:16px;padding:10px 12px}#qo [role=listbox]{max-height:50vh;overflow:auto;margin-top:6px}#qo button{display:block;width:100%;text-align:left;border:0;background:none;color:inherit;padding:7px 10px;overflow-wrap:anywhere}#qo button small{display:block;opacity:.65}#qo button[aria-selected=true]{background:#E7EEFA;color:#1b2b36}#qo p{margin:8px 10px;opacity:.7}';
+  const q = box.firstChild, list = box.lastChild;
+  let all = [], found = [], at = 0;
+  // Library files, this device's files and offline copies, each listed once. Open ones come first.
+  function gather() {
+    const seen = new Map();
+    const add = (id, name, where, open) => { if (name && !seen.has(id)) seen.set(id, { id, name, where, open }); };
+    tabs.forEach(t => add(t.id, t.name, 'Open now', () => select(t)));
+    files.forEach(f => add(f.id, f.name, pathOf(f.folder) || 'Library', () => openDoc(f)));
+    device.files.forEach(f => add(f.id, f.name, f.path || 'This device', () => openDoc({ id: f.id, name: f.name, pdf: true })));
+    Object.keys(saved).forEach(id => add(id, saved[id], 'Saved offline', () => openDoc({ id, name: saved[id], pdf: true })));
+    return [...seen.values()];
+  }
+  function filter() {
+    const words = q.value.toLowerCase().split(/\s+/).filter(Boolean);
+    // Every word must appear. Matches in the name rank above matches in the folder.
+    const rank = f => { const n = f.name.toLowerCase(); return !words.length ? 0 : n.startsWith(words[0]) ? 0 : words.every(w => n.includes(w)) ? 1 : 2; };
+    found = all.filter(f => words.every(w => (f.name + ' ' + f.where).toLowerCase().includes(w)));
+    found.sort((a, b) => rank(a) - rank(b) || (words.length ? a.name.localeCompare(b.name, undefined, { numeric: true }) : 0));
+    found = found.slice(0, 50); at = 0; show();
+  }
+  function show() {
+    list.textContent = '';
+    if (!found.length) list.appendChild(document.createElement('p')).textContent = 'No files match.';
+    found.forEach((f, i) => {
+      const b = list.appendChild(document.createElement('button')); b.type = 'button'; b.setAttribute('role', 'option'); b.setAttribute('aria-selected', i === at);
+      b.textContent = f.name; b.appendChild(document.createElement('small')).textContent = f.where;
+      b.onclick = () => pick(i);
+    });
+    if (list.children[at]) list.children[at].scrollIntoView({ block: 'nearest' });
+  }
+  function pick(i) { const f = found[i]; if (!f) return; box.close(); f.open(); }
+  q.oninput = filter;
+  box.addEventListener('keydown', e => {
+    e.stopPropagation();
+    const step = { ArrowUp: -1, ArrowDown: 1 }[e.key];
+    if (step && found.length) { e.preventDefault(); at = (at + step + found.length) % found.length; show(); }
+    else if (e.key === 'Enter') { e.preventDefault(); pick(at); }
+    else if (e.key === 'Escape') { e.preventDefault(); box.close(); }
+  });
+  box.addEventListener('click', e => { if (e.target === box) box.close(); });
+  addEventListener('keydown', e => {
+    const mod = (e.ctrlKey || e.metaKey) && !e.altKey, altOnly = e.altKey && !e.ctrlKey && !e.metaKey;
+    if (e.shiftKey) return;
+    if (mod && e.code === 'KeyO') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!box.open && !document.querySelector('dialog[open]')) { all = gather(); q.value = ''; box.showModal(); filter(); q.focus(); }
+    } else if ((mod || altOnly) && e.code === 'KeyW' && cur && !document.querySelector('dialog[open]')) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (!e.repeat) closeTab(cur);
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
