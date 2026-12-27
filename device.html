@@ -3002,10 +3002,27 @@ header .tools2{order:3}
     if (await keep(e, '', out)) { got.add(e.id); keepGot(); }
   }
   async function forget(id) { if (got.delete(id)) { keepGot(); await drop(id); } }
-  const sig = t => [t.page, t.top, Math.round(t.y * 100), t.mode, t.scale].join();
-  // What this device had on start is not news, so it never overrides another device.
-  const seen = new Map(tabs.map(t => [t.id, sig(t)]));
-  let front = cur && cur.id;
+  // The last device that was active in a PDF decides its page. Active means scrolling, turning
+  // pages, highlighting or commenting. Opening it, or the app restoring your place, does not count.
+  const seen = new Set(tabs.map(t => t.id));   // open when the app started
+  const touched = new Map(), noted = new Map(), applied = new Map();
+  let input = 0;
+  const active = () => { if (cur) touched.set(cur.id, Date.now()); };
+  const reading = e => e.target.closest && !e.target.closest('header, aside, dialog, #side, #sh-next');
+  const jumps = e => e.target.closest && e.target.closest('#marks .item, #notes .anitem, .hit');   // go to a marked place
+  ['pointerdown', 'wheel', 'touchmove', 'keydown'].forEach(type => document.addEventListener(type, e => {
+    if (!/^(Control|Alt|Shift|Meta)$/.test(e.key || '') && reading(e)) input = Date.now();
+  }, { capture: true, passive: true }));
+  addEventListener('message', e => { if (e.source === window.top && e.data && e.data.hubShortcut) input = Date.now(); });
+  $('view').addEventListener('scroll', () => { if (Date.now() - input < 1500) { input = Date.now(); active(); } }, { passive: true });
+  document.addEventListener('click', e => {
+    if (jumps(e)) { input = Date.now(); setTimeout(active); }
+    else if (e.target.closest('#anPop') || (e.target.closest('main button') && !e.target.closest('#switch, #shut, #close'))) { input = Date.now(); active(); }
+  }, true);
+  addEventListener('pointerup', () => setTimeout(() => {
+    const sel = getSelection();
+    if (!sel.isCollapsed && $('view').contains(sel.anchorNode)) active();
+  }), true);
 
   const box = document.createElement('div'); box.id = 'shelf'; box.className = 'panel'; box.hidden = true; $('grip').before(box);
   const btn = document.createElement('button'); btn.dataset.p = 'shelf'; btn.textContent = 'Shelf'; btn.title = 'Open on your devices';
@@ -3013,21 +3030,22 @@ header .tools2{order:3}
   ICONS.shelf = 'M4 4v16M9 4v16M14 5l5 15M3 20h18'; icon(btn, 'shelf');
   btn.addEventListener('click', () => { panel('shelf'); draw(); sync(); });
 
-  // Note what changed here since the last look.
+  // Note what was done here since the last look.
   function note() {
     let changed = false;
-    const now = Date.now(), open = new Set(tabs.map(t => t.id));
+    const open = new Set(tabs.map(t => t.id));
     tabs.forEach(t => {
-      const s = sig(t), turned = cur === t && front !== t.id, old = shelf[t.id];
-      if (seen.get(t.id) === s && !turned) { if (!old) shelf[t.id] = entry(t, 1); return; }
-      seen.set(t.id, s); shelf[t.id] = entry(t, now); changed = true;
+      const old = shelf[t.id], used = touched.get(t.id) || 0, fresh = !seen.has(t.id);
+      seen.add(t.id);
+      if (used > (noted.get(t.id) || 0)) { noted.set(t.id, used); shelf[t.id] = entry(t, used); changed = true; }
+      // Just opened: listed, but it never outranks activity on another device.
+      else if (!old || (fresh && old.closed)) { shelf[t.id] = entry(t, old ? old.at + 1 : 1); changed = true; }
     });
-    seen.forEach((s, id) => {
+    seen.forEach(id => {
       if (open.has(id)) return;
       seen.delete(id);
-      if (shelf[id] && !shelf[id].closed) { shelf[id] = { ...shelf[id], closed: true, at: now, by: me }; changed = true; }
+      if (shelf[id] && !shelf[id].closed) { shelf[id] = { ...shelf[id], closed: true, at: Date.now(), by: me }; changed = true; }
     });
-    front = cur && cur.id;
     if (changed) write('shelf', shelf);
     return changed;
   }
@@ -3036,39 +3054,59 @@ header .tools2{order:3}
     return { id: t.id, name: t.name, pdf: t.pdf, ...spotOf(t), ...viewOf(t), pages: t.doc ? t.doc.numPages : old.pages || 0, at, by: me };
   }
   const here = e => byId.has(e.id) || !!saved[e.id] || (!hub && !dev(e.id));
+  // The page comes from the other device; zoom and view stay as set on this one.
   function place(e) {
+    places[e.id] = { ...viewOf(places[e.id] || {}), ...spotOf(e) };
     const t = tabs.find(x => x.id === e.id);
-    places[e.id] = { ...spotOf(e), ...viewOf(e) };
-    if (t) { Object.assign(t, viewOf(e), spotOf(e)); seen.set(e.id, sig(t)); }
+    if (t) Object.assign(t, spotOf(e));
   }
   function openEntry(e) {
+    applied.set(e.id, e.at);
     place(e);
     openDoc({ id: e.id, name: e.name, pdf: e.pdf }, spotOf(e));
-    const t = tabs.find(x => x.id === e.id);
-    if (t) seen.set(e.id, sig(t));
-    front = e.id;
   }
-  // Another device moved on in the PDF on screen: ask, never jump.
-  let asked = null;
-  const passed = new Set();
-  const unoffer = () => { if (asked) asked.bar.remove(); asked = null; };
-  function offer(e) {
-    const key = e.id + ':' + e.at;
-    if (!cur || cur.id !== e.id || e.closed || e.by.id === me.id || e.page === cur.page || passed.has(key)) return;
-    unoffer();
-    const bar = document.createElement('div'); bar.id = 'sh-next'; bar.setAttribute('role', 'status');
+  let bar = null, barTimer = 0;
+  const unbar = () => { clearTimeout(barTimer); if (bar) bar.remove(); bar = null; };
+  function moved(e, was) {
+    unbar();
+    bar = document.createElement('div'); bar.id = 'sh-next'; bar.setAttribute('role', 'status');
     const add = (tag, text) => { const x = document.createElement(tag); x.textContent = text; bar.append(x); return x; };
-    add('span', 'Continue from page ' + e.page + ' (' + e.by.name + ')?');
-    add('button', 'Go').onclick = () => { unoffer(); openDoc({ id: e.id, name: e.name, pdf: e.pdf }, spotOf(e)); };
-    add('button', 'Stay').onclick = () => { passed.add(key); unoffer(); };
+    add('span', 'Moved to page ' + e.page + ' (' + e.by.name + ')');
+    add('button', 'Back to ' + was.page).onclick = () => {
+      unbar();
+      if (!cur || cur.id !== e.id) return;
+      Object.assign(cur, was); if (cur.doc && pages.length) goTo(cur);
+      active();
+    };
     document.body.append(bar);
-    asked = { bar, id: e.id, page: cur.page };
+    barTimer = setTimeout(unbar, 8000);
   }
-  // Turning a page or changing PDF answers the question.
-  setInterval(() => { if (asked && (!cur || cur.id !== asked.id || cur.page !== asked.page)) unoffer(); }, 1000);
-  async function sync() {
-    if (busy) return;
-    busy = true; note();
+  // Another device was active more recently: go where it is. Done once for each change there.
+  function follow(e) {
+    if (e.closed || e.at <= 1 || e.by.id === me.id || applied.get(e.id) === e.at) return;
+    applied.set(e.id, e.at);
+    const t = tabs.find(x => x.id === e.id), was = t && spotOf(t);
+    place(e);
+    if (!t || (was.top === t.top && Math.abs(was.y - t.y) < .02)) return;
+    t.x = 0;
+    if (t === cur) {
+      input = 0;   // this scroll is not yours
+      if (t.doc && pages.length) goTo(t);
+      if (was.page !== e.page) moved(e, was);
+    }
+    remember();
+  }
+  let running = null, again = false;
+  function sync() {
+    note();
+    if (running) { again = true; return running; }
+    running = exchange().then(() => {
+      running = null;
+      if (again) { again = false; return sync(); }
+    });
+    return running;
+  }
+  async function exchange() {
     try {
       const all = await rpc('syncShelf', shelf);
       note();   // anything done while waiting
@@ -3078,13 +3116,12 @@ header .tools2{order:3}
         shelf[e.id] = e;
         const t = tabs.find(x => x.id === e.id);
         if (e.closed) { if (t) { seen.delete(e.id); closeTab(t); } forget(e.id); }
-        else if (t && t !== cur) place(e);   // never move the page you are reading
-        else if (t) offer(e);
       });
+      Object.values(shelf).forEach(follow);
       write('shelf', shelf);
       status = 'Synced ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     } catch (e) { status = 'Offline or not synced: ' + e.message; }
-    busy = false; draw(); download();
+    draw(); download();
   }
   // Upload open device files, then keep an offline copy of everything open. One at a time.
   async function download() {
@@ -3134,14 +3171,15 @@ header .tools2{order:3}
       };
     });
   }
-  // On opening or coming back: go to the document last read on another device.
+  // On opening or coming back: show the document last active on another device.
+  let resumed = read('shelfResumed', 0);
   async function resume() {
     await sync();
     const last = Object.values(shelf).filter(e => !e.closed && e.at > 1).sort((a, b) => b.at - a.at)[0];
-    if (!last || last.by.id === me.id) return;
+    if (!last || last.by.id === me.id || last.at <= resumed) return;
+    resumed = last.at; write('shelfResumed', resumed);
     for (let i = 0; i < 40 && !here(last); i++) await new Promise(r => setTimeout(r, 500));   // the file list may still be loading
-    if (!here(last)) return;
-    if (cur && cur.id === last.id) offer(last); else openEntry(last);
+    if (here(last) && (!cur || cur.id !== last.id)) openEntry(last);
   }
   const style = document.createElement('style');
   style.textContent = '#sh-next{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 24px);padding:8px 8px 8px 14px;background:var(--panel,#fff);color:var(--ink,#1b2b36);border:1px solid var(--line,#d5dbe3);border-radius:10px;box-shadow:0 6px 20px #0004}#sh-next button{flex:none}' +
@@ -3150,9 +3188,11 @@ header .tools2{order:3}
     '#shelf .sh-go{flex:1;min-width:0;text-align:left;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}#shelf .sh-go span{font-size:12px;opacity:.7}#shelf .sh-go:disabled{opacity:.55}';
   document.head.append(style);
   let timer = 0;
-  setInterval(() => { if (note()) { clearTimeout(timer); timer = setTimeout(sync, 2500); } }, 2000);
-  setInterval(() => { if (!document.hidden) sync(); }, 60000);
+  // Sent within two seconds, also while you keep scrolling.
+  setInterval(() => { if (note() && !timer) timer = setTimeout(() => { timer = 0; sync(); }, 1000); }, 1000);
+  setInterval(() => { if (!document.hidden) sync(); }, 20000);
   document.addEventListener('visibilitychange', () => { if (document.hidden) sync(); else resume(); });
+  addEventListener('pagehide', sync);
   addEventListener('online', sync);
   addEventListener('focus', sync);   // switching windows on a computer
   resume();
