@@ -131,7 +131,7 @@ function copy(text) {
 }
 Object.assign(ICONS, {
   'an:Copy': 'M9 9h11v11H9zM5 15H4V4h11v1',
-  'an:Comment': 'M4 5h16v11H9l-5 4zM12 8v5M9.5 10.5h5',
+  'an:Delete comment': 'M4 5h16v11H9l-5 4zM9.5 8l5 5M14.5 8l-5 5', 'an:Comment': 'M4 5h16v11H9l-5 4zM12 8v5M9.5 10.5h5',
   'an:Copy and highlight': 'M5 15H4V4h11v5M9 9h11v11H9zM12 17v-2l4-4 2 2-4 4zM12 17h6',
   'an:Remove highlight': 'M9 20h11M4 15l10-10 6 6-9 9H9zM9 10l6 6'
 });
@@ -150,6 +150,7 @@ function menuFor(item, x, y) {
     place(x, y); t.focus();
   });
   act('Copy and highlight', () => { copy(item.text); close(); });
+  if (item.note) act('Delete comment', () => { if (confirm('Delete this comment? The highlight stays.')) change(item, { note: '' }); close(); });
   act('Remove highlight', () => { if (!item.note || confirm('This also removes the comment. Remove?')) change(item, { del: true }); close(); });
   [3, 2, 1, 0].forEach(c => {
     const s = el('button', b, 'c' + c, NAMES[c]); s.setAttribute('aria-pressed', item.c === c);
@@ -194,7 +195,7 @@ Object.assign(ICONS, {
   f_new: 'M3 6h6l2 2h10v11H3zM12 11v5M9.500 13.500h5', f_all: 'M8 8h12v12H8zM4 16V4h12M11 14l2 2 4-4', f_none: 'M4 4h16v16H4zM8 12h8', f_done: 'M6 6l12 12M18 6L6 18', f_edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', f_note: 'M4 5h16v11H9l-5 4zM9 10.500h6'
 });
 const MENU = { 'Move to folder': 'f_move', 'Select': 'f_pick', 'Select all inside': 'f_pick', 'New subfolder': 'f_new', 'Rename folder': 'f_edit',
-  'Delete': 'f_bin', 'Delete folder': 'f_bin', 'Delete highlight': 'f_bin', 'Delete comment': 'f_note' };
+  'Delete': 'f_bin', 'Delete folder': 'f_bin', 'Delete highlight': 'f_bin', 'Delete comment': 'f_note', 'Rename': 'f_edit', 'Edit comment': 'f_edit' };
 const popupPlain = openPopup;
 openPopup = (x, y, items) => {
   popupPlain(x, y, items);
@@ -224,6 +225,15 @@ function nameForm(d, value, label, done) {
 }
 function askName(title, value, label, done) {
   const d = dialog(title), input = nameForm(d, value, label, done); d.showModal(); input.select(); input.focus();
+}
+// Changes a bookmark name or a comment. An empty box saves nothing.
+function askText(title, value, lines, done) {
+  const d = dialog(title), form = el('form', d), box = el(lines > 1 ? 'textarea' : 'input', form);
+  box.value = value; box.setAttribute('aria-label', title);
+  if (lines > 1) { box.rows = lines; box.style.cssText = 'flex:1;min-width:0;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;resize:vertical'; }
+  el('button', form, '', 'Save').type = 'submit';
+  form.onsubmit = e => { e.preventDefault(); const text = box.value.trim(); if (text) { d.close(); done(text); } };
+  d.showModal(); box.focus(); box.select();
 }
 // Choose a folder, or make a new one and move there at once.
 function pickFolder(title, paths, current, done, make) {
@@ -331,6 +341,11 @@ bookmarkRow = (parent, x, f) => {
   open.title = x.label + ', page ' + x.page;
   if (pickedMarks) return tick(row, pickedMarks, x.key, redrawMarks);
   rowMenu(row, x.label, () => [
+    ['Rename', () => askText('Rename bookmark', x.label, 1, label => {
+      const now = bm.find(b => b.key === x.key); if (!now || now.label === label) return;
+      const next = { ...now, label };
+      showMarks(bm.map(b => b.key === x.key ? next : b)); queue('addBookmark', next);
+    })],
     ['Move to folder', () => chooseForMarks([x], x.folder || '')],
     ['Select', () => { pickedMarks = new Set([x.key]); redrawMarks(); }],
     ['Delete', () => dropMarks([x])]
@@ -421,7 +436,10 @@ function noteRow(parent, r, x) {
   rowMenu(row, x.text.slice(0, 40), () => [
     ['Move to folder', () => chooseForNotes([x], x.folder || '')],
     ['Select', () => { pickedNotes = new Set([x]); list(); }],
-    ...(tab === 'cm' ? [['Delete comment', () => { if (confirm('Delete this comment? The highlight stays.')) changeAll([x], { note: '' }); }]] : []),
+    ...(x.note ? [
+      ['Edit comment', () => askText('Edit comment', x.note, 4, note => changeAll([Object.values(db).flatMap(d => d.items).find(y => y.id === x.id) || x], { note }))],
+      ['Delete comment', () => { if (confirm('Delete this comment? The highlight stays.')) changeAll([x], { note: '' }); }]
+    ] : []),
     ['Delete highlight', () => dropNotes([x])]
   ]);
 }
