@@ -3085,6 +3085,9 @@ header .tools2{order:3}
     }
     fetching = false;
   }
+  // Redraw when the main search filters the other lists.
+  const filterOthers = filterLists;
+  filterLists = function () { filterOthers(); draw(); };
   function draw() {
     if (box.hidden) return;
     box.textContent = '';
@@ -3092,8 +3095,8 @@ header .tools2{order:3}
     const bar = make('div', box, '', 'sh-tabs');
     [['lib', 'Library'], ['dev', 'Device']].forEach(([k, n]) => { make('button', bar, n, k === tab ? 'on' : '').onclick = () => { tab = k; draw(); }; });
     make('p', box, status, 'sh-note');
-    const list = Object.values(shelf).filter(e => !e.closed && dev(e.id) === (tab === 'dev')).sort((a, b) => b.at - a.at);
-    if (!list.length) make('p', box, 'Nothing open.', 'sh-note');
+    const list = Object.values(shelf).filter(e => !e.closed && dev(e.id) === (tab === 'dev') && passes(e.name)).sort((a, b) => b.at - a.at);
+    if (!list.length) { if (filterWords().length) noMatch(box, 'files'); else make('p', box, 'Nothing open.', 'sh-note'); }
     list.forEach(e => {
       const row = make('div', box, '', 'sh-row'), go = make('button', row, '', 'sh-go');
       make('b', go, e.name);
