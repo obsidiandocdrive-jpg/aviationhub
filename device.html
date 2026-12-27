@@ -63,6 +63,7 @@ iframe{width:100%;height:100%;border:0}
 @media(max-width:760px){#body{flex-direction:column}}
 aside{width:var(--sw,320px);position:relative;background:#f8fafd}
 .nosb aside{display:none}
+@media(max-width:760px){body.nosb #side{display:none}}
 #burger{background:transparent;border:0;color:#fff;padding:6px;display:flex}
 #side{gap:2px;padding:8px 6px 4px;border:0}
 #side button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px;border:0;background:none;font-size:12px;min-width:0}
@@ -2343,7 +2344,7 @@ $('grip').onkeydown = e => {
 if (+pref('sbWidth')) setWidth(+pref('sbWidth'));
 let hasTabs = false;
 try { hasTabs = JSON.parse(pref('tabs2') || '[]').length > 0; } catch (e) {}
-sidebar(narrow.matches ? !hasTabs : !pref('sbShut'), true);
+sidebar(!narrow.matches && !pref('sbShut'), !narrow.matches);
 let run = 0, typing = 0, reading = Promise.resolve(), watchers = [];
 // Only the text of recently searched PDFs stays in memory. The rest is read from storage.
 const texts = new class extends Map {
