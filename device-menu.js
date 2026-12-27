@@ -230,7 +230,7 @@ addEventListener('keydown', e => {
     ['Move and zoom', [['← →', 'Previous or next page (a wide page scrolls sideways first)'], ['↑ ↓', 'Scroll the document'], ['- =', 'Zoom out or in'], ['0', 'Reset zoom'], ['Ctrl + wheel', 'Zoom the document']]],
     ['Search and help', [['\\', 'Cursor in the search box'], ['Enter', 'Next match while in Find (Shift + Enter: previous)'], ['Esc', 'Clear the search box and leave it'], ['Ctrl + A', 'Select the text of the current page'], ['?', 'Show this list']]],
     ['Left icons', [['1 … 5', 'Open the icon at that position, top to bottom']]],
-    ['Pages and view', [['Page Up', 'Previous page'], ['Page Down', 'Next page'], ['Home', 'First page'], ['End', 'Last page'], ['G', 'Go to a page number'], ['B', 'Bookmark this page'], ['[  ]', 'Previous or next open document'], ['Tab or S', 'Show or hide the side strip and column'], ['V', 'Change view'], ['T', 'Change theme'], ['R', 'Change reflow'], ['M', 'Menu'], ['Alt + Shift + 1 … 4', 'Switch app']]],
+    ['Pages and view', [['Page Up', 'Previous page'], ['Page Down', 'Next page'], ['Home', 'First page'], ['End', 'Last page'], ['G', 'Go to a page number'], ['B', 'Bookmark this page'], ['[  ]', 'Previous or next open document'], ['\u0060 or S', 'Show or hide the side strip and column'], ['V', 'Change view'], ['T', 'Change theme'], ['R', 'Change reflow'], ['M', 'Menu'], ['Alt + Shift + 1 … 4', 'Switch app']]],
     ['Number pad (inside the Hub)', [['0', 'Show or hide the sidebar'], ['1 … 4', 'Switch app']]]
   ];
   const box = document.createElement('dialog');
@@ -261,7 +261,7 @@ addEventListener('keydown', e => {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key, doc = cur && cur.pdf && cur.doc;
     const toPage = n => move(Math.max(1, Math.min(doc.numPages, n)));
     let act = null;
-    if (k === 's' || (k === 'Tab' && !e.shiftKey)) act = () => sidebar(document.body.classList.contains('nosb'));
+    if (k === 's' || (e.code === 'Backquote' && !e.shiftKey)) act = () => sidebar(document.body.classList.contains('nosb'));
     else if (k === 'm') act = () => { if (!$('tools').hidden) $('more').click(); };
     else if (k === 't') act = () => {
       const list = [...document.querySelectorAll('#themes button[data-theme]')].filter(b => b.dataset.theme !== 'night');
