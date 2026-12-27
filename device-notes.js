@@ -96,6 +96,7 @@ document.addEventListener('click', e => { if (e.target.closest('[data-align]')) 
 function highlightSelection() {
   const sel = getSelection();
   if (!cur || !cur.pdf || sel.isCollapsed || !sel.rangeCount) return;
+  if (cur.rot) return;   // highlights are placed on upright pages only
   const range = sel.getRangeAt(0), info = infoFor(cur), added = [];
   if (!view.contains(range.commonAncestorContainer)) return;
   pages.forEach(d => {
