@@ -1892,7 +1892,8 @@ async function flowPage(t, n, box) {
     regions.sort((a, b) => a.top - b.top);
     regions = regions.reduce((out, r) => {
       const last = out[out.length - 1];
-      if (last && r.top <= last.bottom + 6) { last.bottom = Math.max(last.bottom, r.bottom); last.ink = last.ink || r.ink; changed = true; } else out.push(r);
+      const rows = smart && last && r.top - last.bottom < 24 && !lines.some(l => l.top >= last.bottom - 1 && l.bottom <= r.top + 1);
+      if (last && (r.top <= last.bottom + 6 || rows)) { last.bottom = Math.max(last.bottom, r.bottom); last.ink = last.ink || r.ink; changed = true; } else out.push(r);
       return out;
     }, []);
     regions.forEach(r => lines.forEach(l => {
