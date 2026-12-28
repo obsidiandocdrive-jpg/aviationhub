@@ -2,7 +2,7 @@
 // Include after the page's main script: <script src="device-notes.js"></script>
 document.head.appendChild(document.createElement('style')).textContent = `
 .an{position:absolute;pointer-events:none;mix-blend-mode:multiply;border-radius:2px}
-.c0{background:#fff7c2}.c1{background:#ffe45c}.c2{background:#b9ddff}.c3{background:#ffc2c2}
+.c0{background:#fff7c2}.c1{background:#ffe45c}.c2{background:#b9ddff}.c3{background:#ffc2c2}.c4{background:#ffc9ea}.c5{background:#c8f2c2}
 .an.has{border-bottom:2px solid #8a5a00}
 #anPop{position:fixed;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003;padding:6px;display:flex;gap:6px}
 #anPop>div{display:flex;flex-direction:column;gap:2px}#anPop>div+div{border-left:1px solid var(--line);padding-left:6px}
@@ -20,7 +20,7 @@ document.head.appendChild(document.createElement('style')).textContent = `
 #float:has(:focus-visible),#float.lit.lit{opacity:1}
 `;
 (() => {
-const NAMES = ['Low', 'Medium', 'High', 'Important'], view = $('view');
+const NAMES = ['Low', 'Medium', 'High', 'Important', 'Pink', 'Green'], view = $('view');
 let db = {}; try { db = JSON.parse(localStorage.getItem('notes:v1')) || {}; } catch (e) {}
 let tab = 'hl', pop = null, goal = null, timer = 0, syncing = false, problem = '';
 const save = () => { try { localStorage.setItem('notes:v1', JSON.stringify(db)); } catch (e) { say('This device could not save the highlight.'); } };
@@ -160,11 +160,28 @@ function copy(text) {
   navigator.clipboard ? navigator.clipboard.writeText(text).then(() => say('Copied'), old) : old();
 }
 Object.assign(ICONS, {
+  'an:Bookmark text': 'M6 3h12v18l-6-4-6 4zM12 7v6M9 10h6',
+  'an:Bookmark and highlight': 'M6 3h12v18l-6-4-6 4zM9 10l2 2 4-4',
   'an:Copy': 'M9 9h11v11H9zM5 15H4V4h11v1',
   'an:Delete comment': 'M4 5h16v11H9l-5 4zM9.5 8l5 5M14.5 8l-5 5', 'an:Comment': 'M4 5h16v11H9l-5 4zM12 8v5M9.5 10.5h5',
   'an:Copy and highlight': 'M5 15H4V4h11v5M9 9h11v11H9zM12 17v-2l4-4 2 2-4 4zM12 17h6',
   'an:Remove highlight': 'M9 20h11M4 15l10-10 6 6-9 9H9zM9 10l6 6'
 });
+// A bookmark named after the highlighted text, placed where that text is on the page.
+function bookmarkText(item) {
+  if (!cur || !cur.doc) return say('Wait for the document to open, then bookmark.');
+  const label = item.text.trim().slice(0, 120);
+  if (bm.some(x => x.id === cur.id && x.page === item.p && x.label === label)) return say('This text is already bookmarked.'), true;
+  const mark = [...view.querySelectorAll('.an')].find(m => m.item === item), page = pages.find(d => d.n === item.p);
+  const y = mark && page ? Math.max(0, (mark.getBoundingClientRect().top - page.getBoundingClientRect().top - 40) / page.offsetHeight) : 0;
+  const b = { key: 'bm_' + uid(), id: cur.id, name: cur.name, page: item.p, top: item.p, y, x: 0, folder: '', label };
+  showMarks(bm.concat({ ...b })); queue('addBookmark', b); say('Bookmark saved.');
+  // True tells the menu that the bookmark exists.
+  fingerprint(fileHere(b.id) || { id: b.id, name: b.name }).then(info => {
+    if (info) { b.file = info; addPrint(b.key, info); refreshMarks(); }
+  });
+  return true;
+}
 function menuFor(item, x, y) {
   close(); pop = el('div', document.body); pop.id = 'anPop';
   const a = el('div', pop), b = el('div', pop, 'col');
@@ -174,6 +191,8 @@ function menuFor(item, x, y) {
   };
   // A highlight that carries a comment is kept, so the comment is not lost.
   act('Copy', () => { copy(item.text); close(); if (!item.note) change(item, { del: true }); });
+  act('Bookmark text', () => { const done = bookmarkText(item); close(); if (done && !item.note) change(item, { del: true }); });
+  act('Bookmark and highlight', () => { bookmarkText(item); close(); });
   act('Comment', () => {
     pop.textContent = ''; const col = el('div', pop), t = el('textarea', col); t.value = item.note; t.setAttribute('aria-label', 'Comment');
     el('button', col, '', 'Save comment').onclick = () => { change(item, { note: t.value.trim() }); close(); };
@@ -182,7 +201,7 @@ function menuFor(item, x, y) {
   act('Copy and highlight', () => { copy(item.text); close(); });
   if (item.note) act('Delete comment', () => { if (confirm('Delete this comment? The highlight stays.')) change(item, { note: '' }); close(); });
   act('Remove highlight', () => { if (!item.note || confirm('This also removes the comment. Remove?')) change(item, { del: true }); close(); });
-  [3, 2, 1, 0].forEach(c => {
+  [5, 4, 3, 2, 1, 0].forEach(c => {
     const s = el('button', b, 'c' + c, NAMES[c]); s.setAttribute('aria-pressed', item.c === c);
     s.onclick = () => { change(item, { c }); close(); };
   });
@@ -213,7 +232,7 @@ body:is([data-theme=dark],[data-theme=black]) .tbar button:not(.danger){color:#8
 #marks .row>button.dots,#notes .row>button.dots{display:inline-flex;flex:none;opacity:1}
 aside .row.nrow{align-items:center;border-radius:8px}
 aside .row.nrow>button.anitem{display:block;flex:1;min-width:0;height:auto;margin:3px 0;padding:8px 10px;border-radius:8px;text-align:left;color:#1b2b36}
-aside .row.nrow>button.anitem.c0{background:#fff7c2}aside .row.nrow>button.anitem.c1{background:#ffe45c}aside .row.nrow>button.anitem.c2{background:#b9ddff}aside .row.nrow>button.anitem.c3{background:#ffc2c2}
+aside .row.nrow>button.anitem.c0{background:#fff7c2}aside .row.nrow>button.anitem.c1{background:#ffe45c}aside .row.nrow>button.anitem.c2{background:#b9ddff}aside .row.nrow>button.anitem.c3{background:#ffc2c2}aside .row.nrow>button.anitem.c4{background:#ffc9ea}aside .row.nrow>button.anitem.c5{background:#c8f2c2}
 #notes .group{margin:0 0 10px}
 #pickBox{width:min(380px,calc(100vw - 24px));max-height:min(560px,calc(100vh - 24px));padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 24px 60px #0f172a47}
 #pickBox::backdrop{background:#0f172a59}#pickBox h2{margin:0 0 10px;font-size:16px;overflow-wrap:anywhere}
