@@ -136,17 +136,26 @@ view.addEventListener('pointerdown', e => { down = true; touch = e.pointerType !
 addEventListener('pointerup', () => { if (down && !touch) setTimeout(highlightSelection, 10); down = false; });
 addEventListener('pointercancel', () => down = false);
 // On touch screens a long press only selects. Once an edge is dragged and then rests, it is highlighted.
-let ends = null;
+let ends = null, held = false, pending = false;
+// The count starts when the finger lifts, not when a drag merely pauses.
+const count = () => { clearTimeout(wait); wait = setTimeout(highlightSelection, 1000); };
+addEventListener('touchstart', () => { held = true; clearTimeout(wait); }, { capture: true, passive: true });
+['touchend', 'touchcancel'].forEach(type => addEventListener(type, e => {
+  if (e.touches.length) return;
+  held = false;
+  if (pending && type === 'touchend') count();
+  pending = false;
+}, { capture: true, passive: true }));
 document.addEventListener('selectionchange', () => {
   const sel = getSelection(), old = ends;
-  if (!sel.rangeCount || sel.isCollapsed) { ends = null; clearTimeout(wait); return; }
+  if (!sel.rangeCount || sel.isCollapsed) { ends = null; clearTimeout(wait); pending = false; return; }
   const r = sel.getRangeAt(0);
   ends = [[r.startContainer, r.startOffset], [r.endContainer, r.endOffset]];
   const at = (a, b) => a[0] === b[0] && a[1] === b[1];
   if (old && at(old[0], ends[0]) && at(old[1], ends[1])) return;   // nothing moved
   clearTimeout(wait);
   // A dragged edge leaves the other one where it was. A new long press moves both.
-  if (touch && old && ends.some(a => old.some(b => at(a, b)))) wait = setTimeout(highlightSelection, 1000);
+  if (touch && old && ends.some(a => old.some(b => at(a, b)))) { if (held) pending = true; else count(); }
 });
 // A swipe to scroll keeps the selection. The next edge drag starts the wait again.
 view.addEventListener('pointercancel', () => clearTimeout(wait));
