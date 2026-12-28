@@ -208,6 +208,49 @@ function menuFor(item, x, y) {
   });
   place(x, y);
 }
+// ---- Undo (Ctrl+Z) and redo (Ctrl+Y) for highlights, comments and bookmarks made from a highlight. ----
+const past = [], future = [];
+let joining = null;
+const allItems = () => Object.values(db).filter(r => r.id !== FOLDERS).flatMap(r => r.items);
+const snapshot = () => ({ items: new Map(allItems().map(x => { const { id, t, ...v } = x; return [id, JSON.stringify({ del: false, ...v })]; })), marks: new Set(bm.map(b => b.key)) });
+// Runs one edit and remembers what it changed. Edits made by the same click count as one step.
+function tracked(fn) {
+  return (...args) => {
+    const before = snapshot(), result = fn(...args), after = snapshot(), step = joining || { items: [], marks: [] };
+    after.items.forEach((v, id) => { const old = before.items.get(id); if (v !== old) step.items.push({ id, old: old || JSON.stringify({ ...JSON.parse(v), del: true }), now: v }); });
+    bm.forEach(b => { if (!before.marks.has(b.key)) step.marks.push({ ...b }); });
+    if (!joining && (step.items.length || step.marks.length)) {
+      past.push(step); if (past.length > 50) past.shift();
+      future.length = 0; joining = step; setTimeout(() => joining = null, 0);
+    }
+    return result;
+  };
+}
+highlightSelection = tracked(highlightSelection);
+change = tracked(change);
+changeAll = tracked(changeAll);
+bookmarkText = tracked(bookmarkText);
+function travel(back) {
+  const step = (back ? past : future).pop();
+  if (!step) return say(back ? 'Nothing to undo.' : 'Nothing to redo.');
+  close();
+  (back ? [...step.items].reverse() : step.items).forEach(c => Object.values(db).forEach(r => {
+    const x = r.items.find(i => i.id === c.id);
+    if (x) { Object.assign(x, JSON.parse(back ? c.old : c.now), { t: Date.now() }); r.dirty = true; }
+  }));
+  step.marks.forEach((m, i) => {
+    if (back) { step.marks[i] = bm.find(b => b.key === m.key) || m; showMarks(bm.filter(b => b.key !== m.key)); queue('deleteBookmark', m.key); }
+    else { showMarks(bm.filter(b => b.key !== m.key).concat({ ...m })); queue('addBookmark', m); }
+  });
+  (back ? future : past).push(step);
+  save(); refresh(); soon(); say(back ? 'Undone.' : 'Redone.');
+}
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (k !== 'z' && k !== 'y')) return;
+  if (e.target.closest('textarea, select, dialog, [contenteditable], input:not([type=range]):not([type=checkbox])')) return;
+  e.preventDefault(); travel(k === 'z');
+});
 view.addEventListener('click', e => {
   if (!getSelection().isCollapsed) return;
   const hit = [...view.querySelectorAll('.an')].find(m => { const r = m.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; });
