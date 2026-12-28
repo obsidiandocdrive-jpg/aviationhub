@@ -192,15 +192,15 @@ function menuFor(item, x, y) {
   };
   // A highlight that carries a comment is kept, so the comment is not lost.
   act('Copy', () => { copy(item.text); close(); if (!item.note) change(item, { del: true }); });
+  act('Copy and highlight', () => { copy(item.text); close(); });
   act('Bookmark text', () => { const done = bookmarkText(item); close(); if (done && !item.note) change(item, { del: true }); });
   act('Bookmark and highlight', () => { bookmarkText(item); close(); });
+  if (item.note) act('Delete comment', () => { if (confirm('Delete this comment? The highlight stays.')) change(item, { note: '' }); close(); });
   act('Comment', () => {
     pop.textContent = ''; const col = el('div', pop), t = el('textarea', col); t.value = item.note; t.setAttribute('aria-label', 'Comment');
     el('button', col, '', 'Save comment').onclick = () => { change(item, { note: t.value.trim() }); close(); };
     place(x, y); t.focus();
   });
-  act('Copy and highlight', () => { copy(item.text); close(); });
-  if (item.note) act('Delete comment', () => { if (confirm('Delete this comment? The highlight stays.')) change(item, { note: '' }); close(); });
   act('Remove highlight', () => { if (!item.note || confirm('This also removes the comment. Remove?')) change(item, { del: true }); close(); });
   ORDER.forEach(c => {
     const s = el('button', b, 'c' + c, NAMES[c]); s.setAttribute('aria-pressed', item.c === c);
