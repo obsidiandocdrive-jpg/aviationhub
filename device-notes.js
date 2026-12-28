@@ -99,17 +99,34 @@ function highlightSelection() {
   if (cur.rot) return;   // highlights are placed on upright pages only
   const range = sel.getRangeAt(0), info = infoFor(cur), added = [];
   if (!view.contains(range.commonAncestorContainer)) return;
+  // A new highlight that overlaps older ones replaces them with one, keeping their comments.
+  const olds = [];
+  const mine = itemsFor(info);
+  const span = (c, x) => { const r = rangeOf(c, x); if (!r) return null;
+    const a = c.at.findIndex(([n, i]) => n === r.startContainer && i === r.startOffset); return [a, a + x.q.length - 1]; };
   pages.forEach(d => {
     const root = rootOf(d); if (!root || !range.intersectsNode(root)) return;
     const c = chars(root);
     const inside = c.at.map(([n, i]) => range.comparePoint(n, i) >= 0 && range.comparePoint(n, i + 1) <= 0);
-    const from = inside.indexOf(true), to = inside.lastIndexOf(true); if (from < 0) return;
+    let from = inside.indexOf(true), to = inside.lastIndexOf(true); if (from < 0) return;
+    const joined = [], rest = mine.filter(x => x.p === d.n).map(x => [x, span(c, x)]).filter(([, s]) => s);
+    for (let grew = true; grew;) {
+      grew = false;
+      rest.forEach(([x, [a, b]]) => {
+        if (joined.includes(x) || a > to || b < from) return;
+        joined.push(x); from = Math.min(from, a); to = Math.max(to, b); grew = true;
+      });
+    }
+    olds.push(...joined);
     const part = document.createRange(); part.setStart(c.at[from][0], c.at[from][1]); part.setEnd(c.at[to][0], c.at[to][1] + 1);
     added.push({ id: uid(), p: d.n, q: c.text.slice(from, to + 1), pre: c.text.slice(Math.max(0, from - 30), from),
-      text: part.toString().replace(/\s+/g, ' '), c: 0, note: '', t: Date.now() });
+      text: part.toString().replace(/\s+/g, ' '), c: Math.max(0, ...joined.map(x => x.c)),
+      note: [...new Set(joined.map(x => x.note).filter(Boolean))].join('\n\n'),
+      folder: (joined.find(x => x.folder) || {}).folder || '', t: Date.now() });
   });
   if (!added.length) return;
   const key = records(info)[0] || uid(), r = db[key] || (db[key] = { ...info, items: [] });
+  olds.forEach(x => { Object.assign(x, { del: true, t: Date.now() }); Object.values(db).forEach(o => { if (o.items.includes(x)) o.dirty = true; }); });
   r.items.push(...added); r.dirty = true; save(); sel.removeAllRanges(); refresh(); soon();
   fingerprint(fileHere(info.id) || { id: info.id, name: info.n }).then(f => { if (f) { r.s = f.s; r.h = f.h; r.dirty = true; save(); soon(); } }, () => {});
 }
@@ -352,6 +369,7 @@ bookmarkRow = (parent, x, f) => {
   });
   el('span', open, 'label', x.label); el('span', open, 'pno', 'p. ' + x.page);
   open.title = x.label + ', page ' + x.page;
+  row.dataset.pdf = f ? f.id : x.id; row.dataset.page = x.page;
   if (pickedMarks) return tick(row, pickedMarks, x.key, redrawMarks);
   rowMenu(row, x.label, () => [
     ['Rename', () => askText('Rename bookmark', x.label, 1, label => {
@@ -438,6 +456,8 @@ function shiftNoteFolder(path, to) {
 function noteRow(parent, r, x) {
   const row = el('div', parent, 'row nrow'), b = el('button', row, 'anitem c' + x.c);
   el('small', b, '', 'Page ' + x.p); b.append(x.text);
+  const at = findPdf({ id: r.id, name: r.n, file: { n: r.n, s: r.s, h: r.h } });
+  row.dataset.pdf = at ? at.id : r.id; row.dataset.page = x.p;
   if (x.note) el('i', b, '', x.note);
   b.onclick = () => {
     if (pickedNotes) { pickedNotes.has(x) ? pickedNotes.delete(x) : pickedNotes.add(x); return list(); }
