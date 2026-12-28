@@ -37,3 +37,10 @@
     follow('#marks .row.bmk'); follow('.row.nrow');
   }, 300);
 })();
+// iPad portrait: keep the reader toolbar on one line.
+document.head.appendChild(document.createElement('style')).textContent = `
+@media(min-width:601px) and (max-width:999px){
+html body #tools #findWrap{min-width:150px}
+html body #tools #findWrap:has(#find:placeholder-shown)~#findPrev,html body #tools #findWrap:has(#find:placeholder-shown)~#findGo{display:none}
+html body #tools:has(#find:not(:placeholder-shown)) #pinBar.inline{display:none}
+}`;
