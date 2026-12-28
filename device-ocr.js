@@ -127,7 +127,9 @@
     const words = text.split(/\s+/).filter(Boolean);
     const numbers = words.filter(w => /^\d+(\.\d+)*\.*$/.test(w)).length;
     const sections = words.filter(w => /^\d+\.\d+(\.\d+)*$/.test(w)).length;
-    return sections >= 8 && numbers > words.length * .18;
+    // Table values such as 2.25 look like section numbers, so also ask for page references or dot leaders.
+    const refs = text.split('\n').filter(l => /(\.\s?){5,}|\s(\d{1,2}|APP\s?\d)\s?-\s?\d{1,3}\s*$/i.test(l)).length;
+    return refs >= 8 && sections >= 8 && numbers > words.length * .18;
   }
 
   // Reflow uses the OCR text for scanned pages.
@@ -144,7 +146,9 @@
       box.style.height = '';
       return;
     }
-    if (!page || !page.text) return flow(t, n, box);
+    // OCR text has no positions, so it cannot keep tables. Use it only when the PDF has no real text.
+    const own = (await (await t.doc.getPage(n)).getTextContent()).items.map(i => i.str).join('').replace(/\s/g, '');
+    if (!page || !page.text || own.length > 200) return flow(t, n, box);
     box.textContent = '';
     let text = '';
     const add = () => { if (text) el('p', box, '', text); text = ''; };
