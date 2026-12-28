@@ -2,7 +2,7 @@
 // Include after the page's main script: <script src="device-notes.js"></script>
 document.head.appendChild(document.createElement('style')).textContent = `
 .an{position:absolute;pointer-events:none;mix-blend-mode:multiply;border-radius:2px}
-.c0{background:#fff7c2}.c1{background:#ffe45c}.c2{background:#b9ddff}.c3{background:#ffc2c2}.c4{background:#ffc9ea}.c5{background:#c8f2c2}
+.c0{background:#fff7c2}.c1{background:#ffe45c}.c2{background:#b9ddff}.c3{background:#ffc2c2}.c4{background:#c8f2c2}.c5{background:#e2e5e9}
 .an.has{border-bottom:2px solid #8a5a00}
 #anPop{position:fixed;z-index:30;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #0003;padding:6px;display:flex;gap:6px}
 #anPop>div{display:flex;flex-direction:column;gap:2px}#anPop>div+div{border-left:1px solid var(--line);padding-left:6px}
@@ -20,7 +20,8 @@ document.head.appendChild(document.createElement('style')).textContent = `
 #float:has(:focus-visible),#float.lit.lit{opacity:1}
 `;
 (() => {
-const NAMES = ['Low', 'Medium', 'High', 'Important', 'Pink', 'Green'], view = $('view');
+// ORDER runs from the highest priority down.
+const NAMES = ['Low', 'Medium', 'High', 'Important', 'Data', 'Reference'], ORDER = [3, 2, 1, 0, 4, 5], view = $('view');
 let db = {}; try { db = JSON.parse(localStorage.getItem('notes:v1')) || {}; } catch (e) {}
 let tab = 'hl', pop = null, goal = null, timer = 0, syncing = false, problem = '';
 const save = () => { try { localStorage.setItem('notes:v1', JSON.stringify(db)); } catch (e) { say('This device could not save the highlight.'); } };
@@ -120,7 +121,7 @@ function highlightSelection() {
     olds.push(...joined);
     const part = document.createRange(); part.setStart(c.at[from][0], c.at[from][1]); part.setEnd(c.at[to][0], c.at[to][1] + 1);
     added.push({ id: uid(), p: d.n, q: c.text.slice(from, to + 1), pre: c.text.slice(Math.max(0, from - 30), from),
-      text: part.toString().replace(/\s+/g, ' '), c: Math.max(0, ...joined.map(x => x.c)),
+      text: part.toString().replace(/\s+/g, ' '), c: ORDER.find(c => joined.some(x => x.c === c)) || 0,
       note: [...new Set(joined.map(x => x.note).filter(Boolean))].join('\n\n'),
       folder: (joined.find(x => x.folder) || {}).folder || '', t: Date.now() });
   });
@@ -201,7 +202,7 @@ function menuFor(item, x, y) {
   act('Copy and highlight', () => { copy(item.text); close(); });
   if (item.note) act('Delete comment', () => { if (confirm('Delete this comment? The highlight stays.')) change(item, { note: '' }); close(); });
   act('Remove highlight', () => { if (!item.note || confirm('This also removes the comment. Remove?')) change(item, { del: true }); close(); });
-  [5, 4, 3, 2, 1, 0].forEach(c => {
+  ORDER.forEach(c => {
     const s = el('button', b, 'c' + c, NAMES[c]); s.setAttribute('aria-pressed', item.c === c);
     s.onclick = () => { change(item, { c }); close(); };
   });
@@ -232,7 +233,7 @@ body:is([data-theme=dark],[data-theme=black]) .tbar button:not(.danger){color:#8
 #marks .row>button.dots,#notes .row>button.dots{display:inline-flex;flex:none;opacity:1}
 aside .row.nrow{align-items:center;border-radius:8px}
 aside .row.nrow>button.anitem{display:block;flex:1;min-width:0;height:auto;margin:3px 0;padding:8px 10px;border-radius:8px;text-align:left;color:#1b2b36}
-aside .row.nrow>button.anitem.c0{background:#fff7c2}aside .row.nrow>button.anitem.c1{background:#ffe45c}aside .row.nrow>button.anitem.c2{background:#b9ddff}aside .row.nrow>button.anitem.c3{background:#ffc2c2}aside .row.nrow>button.anitem.c4{background:#ffc9ea}aside .row.nrow>button.anitem.c5{background:#c8f2c2}
+aside .row.nrow>button.anitem.c0{background:#fff7c2}aside .row.nrow>button.anitem.c1{background:#ffe45c}aside .row.nrow>button.anitem.c2{background:#b9ddff}aside .row.nrow>button.anitem.c3{background:#ffc2c2}aside .row.nrow>button.anitem.c4{background:#c8f2c2}aside .row.nrow>button.anitem.c5{background:#e2e5e9}
 #notes .group{margin:0 0 10px}
 #pickBox{width:min(380px,calc(100vw - 24px));max-height:min(560px,calc(100vh - 24px));padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);box-shadow:0 24px 60px #0f172a47}
 #pickBox::backdrop{background:#0f172a59}#pickBox h2{margin:0 0 10px;font-size:16px;overflow-wrap:anywhere}
