@@ -1303,10 +1303,11 @@ function redrawTree() {
   badges();
 }
 // Row menu: the ⋮ button on hover with a mouse, press and hold on a touch screen.
-let popup = null;
+let popup = null, pressed = null;   // pressed: what the open menu belongs to
 function closePopup() { if (popup) popup.remove(); popup = null; }
 function openPopup(x, y, items) {
   closePopup();
+  pressed = document.elementFromPoint(x, y);
   popup = el('div', document.body); popup.id = 'rowMenu'; popup.setAttribute('role', 'menu');
   items().forEach(([label, fn]) => {
     const b = el('button', popup, '', label); b.setAttribute('role', 'menuitem');
@@ -1338,7 +1339,8 @@ function rowMenu(row, name, items) {
 }
 document.addEventListener('pointerdown', e => { if (!e.target.closest('#rowMenu')) closePopup(); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closePopup(); });
-document.addEventListener('scroll', closePopup, true);
+// Close only when the list holding that row scrolls, not when something else on the page does.
+document.addEventListener('scroll', e => { if (pressed && e.target.contains(pressed)) closePopup(); }, true);
 function redrawLists() {
   const on = document.querySelector('.panel:not([hidden])').id;
   redrawTree(); drawDevice();
