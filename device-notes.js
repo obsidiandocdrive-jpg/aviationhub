@@ -117,8 +117,21 @@ let touch = false, down = false, wait = 0;
 view.addEventListener('pointerdown', e => { down = true; touch = e.pointerType !== 'mouse'; });
 addEventListener('pointerup', () => { if (down && !touch) setTimeout(highlightSelection, 10); down = false; });
 addEventListener('pointercancel', () => down = false);
-// On touch screens, wait until the selection handles stop moving.
-document.addEventListener('selectionchange', () => { clearTimeout(wait); if (touch) wait = setTimeout(highlightSelection, 900); });
+// On touch screens a long press only selects. Once an edge is dragged and then rests, it is highlighted.
+let ends = null;
+document.addEventListener('selectionchange', () => {
+  const sel = getSelection(), old = ends;
+  if (!sel.rangeCount || sel.isCollapsed) { ends = null; clearTimeout(wait); return; }
+  const r = sel.getRangeAt(0);
+  ends = [[r.startContainer, r.startOffset], [r.endContainer, r.endOffset]];
+  const at = (a, b) => a[0] === b[0] && a[1] === b[1];
+  if (old && at(old[0], ends[0]) && at(old[1], ends[1])) return;   // nothing moved
+  clearTimeout(wait);
+  // A dragged edge leaves the other one where it was. A new long press moves both.
+  if (touch && old && ends.some(a => old.some(b => at(a, b)))) wait = setTimeout(highlightSelection, 1000);
+});
+// A swipe to scroll keeps the selection. The next edge drag starts the wait again.
+view.addEventListener('pointercancel', () => clearTimeout(wait));
 // ---- Menu on a highlight. ----
 const close = () => { if (pop) pop.remove(); pop = null; };
 function place(x, y) {
