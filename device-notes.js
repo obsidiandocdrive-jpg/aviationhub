@@ -806,7 +806,7 @@ bookGroup = (box, o) => {
       const row = into.lastChild;
       target(row, n, n);
       if (!kids(n).length) return;
-      const t = el('button', row, '', shut ? '▸' : '▾');
+      const t = el('button', row, 'tw'); t.type = 'button'; t.setAttribute('aria-expanded', !shut); t.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>';
       t.title = 'Show or hide what is under this'; t.onclick = flip; row.prepend(t);
       const sub = el('div', into, 'kids'); sub.hidden = shut; kids(n).forEach(k => draw(sub, k));
     } else {
@@ -831,16 +831,21 @@ document.head.appendChild(document.createElement('style')).textContent =
   '.tbar.top button.named{width:34px!important;padding:0!important;justify-content:center}.tbar.top button.named span{display:none}aside:has(#marks:not([hidden]) .tbar.top,#notes:not([hidden]) .tbar.top) #heading{padding-right:84px}';
 // ---- Drag an item onto another item, a folder or the book title. ----
 document.head.appendChild(document.createElement('style')).textContent =
+  ':is(#marks,#notes) .group .row{position:relative}:is(#marks,#notes) .group .kids .row.bmk>.item{padding-left:30px!important}:is(#marks,#notes) .group .kids .nrow>.anitem{margin-left:28px}' +
+  ':is(#marks,#notes) .group .kids .kids{margin:0 0 0 20px!important;padding:0!important;border-left:2px solid var(--line)}' +
+  '.group .row>button.tw{position:absolute;z-index:2;left:2px;top:50%;transform:translateY(-50%);width:24px;height:30px;min-width:0!important;padding:5px 3px;border:0;border-radius:6px!important;background:none!important;color:inherit;cursor:pointer}.tw svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2}.tw[aria-expanded=true] svg{transform:rotate(90deg)}' +
   ':is(#marks,#notes) .group .row{user-select:none;-webkit-user-select:none}.dropon{outline:2px solid #0b57d0;outline-offset:-2px;background:#0b57d022!important}body.dragging,body.dragging *{cursor:grabbing!important}';
 const rowOf = e => { for (let n = e; n; n = n.parentElement) if (n.dnd) return n; return null; };
 addEventListener('pointerdown', e => {
   const from = rowOf(e.target);
-  if (e.button || e.pointerType === 'touch' || !from || !from.dnd.me || e.target.closest('.dots,input')) return;
+  if (e.button || e.pointerType === 'touch' || !from || !from.dnd.me || e.target.closest('.dots,.tw,input')) return;
   let over = null, moved = false;
   const { me, body } = from.dnd;
   const drag = m => {
     if (!moved && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 6) return;
     moved = true; document.body.classList.add('dragging');
+    let box = body; while (box && !(box.scrollHeight > box.clientHeight && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+    if (box) { const r = box.getBoundingClientRect(); if (m.clientY < r.top + 60) box.scrollTop -= 14; else if (m.clientY > r.bottom - 60) box.scrollTop += 14; }
     const row = rowOf(document.elementFromPoint(m.clientX, m.clientY));
     if (over) over.classList.remove('dropon');
     over = row && row.dnd.body === body && row.dnd.can(me) ? row : null;
