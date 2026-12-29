@@ -793,6 +793,12 @@ function badges() {
     b.className = 'ob ' + s; b.hidden = !s; b.title = tips[s] || '';
     b.setAttribute('role', 'img'); b.setAttribute('aria-label', b.title);
   });
+  document.querySelectorAll('[data-files]').forEach(b => {
+    const all = JSON.parse(b.dataset.files).map(state);
+    const s = all.includes('busy') ? 'busy' : !all.length || all.includes('') ? '' : all.includes('old') ? 'old' : 'ok';
+    b.className = 'ob ' + s; b.hidden = !s; b.title = tips[s] || '';
+    b.setAttribute('role', 'img'); b.setAttribute('aria-label', b.title);
+  });
   const s = cur ? state(cur.id) : '', o = $('offline'), mine = !!cur && isLocal(cur.id);
   $('drive').hidden = mine;
   o.hidden = !cur || !cur.pdf || mine; o.disabled = s === 'busy';

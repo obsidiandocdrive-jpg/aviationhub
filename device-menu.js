@@ -174,9 +174,6 @@ el('style', document.head, '', `
 #marks>button{width:100%;min-height:40px;margin:0 0 10px;border:1px solid var(--line);border-radius:10px;box-shadow:none;font-weight:600;color:#0b57d0}
 #marks>button::before{content:'+  '}
 #marks .group{margin:0 0 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
-#marks .gname{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;row-gap:2px;padding:10px 12px;border-bottom:1px solid var(--line);color:var(--ink);font-size:13px}
-#marks .gname>span:last-child{grid-column:2;grid-row:1}#marks .gname small{grid-column:2;grid-row:2;font-size:11px;color:var(--mute)}
-#marks .gname .ob{grid-column:1;grid-row:1;margin-top:2px}#marks .gname.cur{box-shadow:inset 3px 0 #0b57d0}
 #marks .row.bmk{margin:0;border-radius:0}#marks .acts+.row.bmk{border-top:1px solid var(--line)}
 #marks .row.bmk>.item{align-items:center;gap:8px;min-height:44px;padding:8px 4px 8px 12px;border-radius:0}
 #marks .bmk .label{white-space:normal;overflow-wrap:anywhere}
@@ -219,6 +216,35 @@ const ocrBtn = el('button', document.querySelector('aside'));
 ocrBtn.id = 'ocrBtn'; ocrBtn.title = 'Run OCR on all'; ocrBtn.setAttribute('aria-label', ocrBtn.title); icon(ocrBtn, 'm_ocr'); ocrBtn.onclick = ocrAll;
 el('style', document.head, '', '#ocrBtn{position:absolute;top:8px;right:52px;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:none;display:flex;align-items:center;justify-content:center}#ocrBtn:hover{background:#8ab4f833}aside:has(#tree[hidden]) #ocrBtn{display:none}');
 el('style', document.head, '', 'aside{position:relative}@media(max-width:760px){aside{position:absolute}}#allBtn{position:absolute;top:8px;right:10px;width:38px;height:38px;padding:0;border:0;border-radius:50%;background:none;display:flex;align-items:center;justify-content:center}#allBtn:hover{background:#8ab4f833}aside:has(#tree[hidden]) #allBtn{display:none}');
+// ---- One card design for books in Bookmarks, Highlights and Comments. ----
+el('style', document.head, '', `
+:is(#marks,#notes) .group{margin:0 0 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+:is(#marks,#notes) .group>.row{position:relative;margin:0;border-radius:0}
+:is(#marks,#notes) .group>.row>button.dots{position:absolute;top:4px;right:4px}
+:is(#marks,#notes) .gname{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:10px 12px;color:var(--ink);font-size:13px}
+:is(#marks,#notes) .gname.cur{box-shadow:inset 3px 0 #0b57d0}
+:is(#marks,#notes) .gname>.bname{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;padding-right:28px}
+:is(#marks,#notes) .gname>small{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:15px;font-size:11px;font-weight:400;color:var(--mute)}
+:is(#marks,#notes) .gname .ob{margin:0 0 0 auto}
+:is(#marks,#notes) .group>.kids:not([hidden]){margin:0;border-top:1px solid var(--line)}
+#notes .group>.kids{padding:0 6px}
+:is(#marks,#notes) .row>.ob{align-self:center;margin:0 6px}
+.tbar.top button.named{width:auto;gap:6px;padding:0 10px;border-radius:19px;font-size:12px;white-space:nowrap}
+aside:has(#marks:not([hidden]) .tbar.top,#notes:not([hidden]) .tbar.top) #heading{padding-right:166px}
+`);
+// ---- Download status sits in one column: the right edge, on the date line. ----
+el('style', document.head, '', `
+aside .row{position:relative}
+aside .item>.ob{position:absolute;right:10px;bottom:9px;float:none;margin:0}
+aside .item:not(:has(small))>.ob{bottom:calc(50% - 7.5px)}
+aside .item:has(>.ob:not([hidden])){padding-right:34px}
+aside .row:not(.bmk):has(>.item>.ob:not([hidden]))>button.dots{position:absolute;right:2px;top:2px;height:26px}
+aside .row>.ob{position:absolute;right:10px;top:calc(50% - 7.5px);margin:0}
+aside .row:has(>.ob:not([hidden]))>.item{padding-right:66px}
+aside .row:has(>.ob:not([hidden]))>button.dots{position:absolute;right:30px;top:calc(50% - 16px)}
+#tabs .name{display:flex;align-items:center;gap:8px}
+#tabs .name>.ob{order:1;margin:0 0 0 auto;align-self:flex-end}
+`);
 })();
 
 // Pin: keeps the middle column open. On phones it sits beside the document, not over it.

@@ -294,9 +294,9 @@ aside .row.nrow>button.anitem.c0{background:#fff7c2}aside .row.nrow>button.anite
 #pickBox form{display:flex;gap:6px;margin-top:10px}#pickBox input{flex:1;min-width:0;min-height:38px;font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:0 10px}`;
 Object.assign(ICONS, {
   f_move: 'M3 6h6l2 2h10v11H3zM10 14h7M14 11l3 3-3 3', f_pick: 'M4 4h16v16H4zM8 12l3 3 5-6', f_bin: 'M4 7h16M10 3h4M6 7l1 14h10l1-14M10 11v6M14 11v6',
-  f_new: 'M3 6h6l2 2h10v11H3zM12 11v5M9.500 13.500h5', f_all: 'M8 8h12v12H8zM4 16V4h12M11 14l2 2 4-4', f_none: 'M4 4h16v16H4zM8 12h8', f_done: 'M6 6l12 12M18 6L6 18', f_edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', f_note: 'M4 5h16v11H9l-5 4zM9 10.500h6'
+  f_in: 'M8 19V5M4 9l4-4 4 4M16 5v14M12 15l4 4 4-4', f_new: 'M3 6h6l2 2h10v11H3zM12 11v5M9.500 13.5h5', f_edit: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', f_note: 'M4 5h16v11H9l-5 4zM9 10.500h6'
 });
-const MENU = { 'Move to folder': 'f_move', 'Select': 'f_pick', 'Select all inside': 'f_pick', 'New subfolder': 'f_new', 'Rename folder': 'f_edit',
+const MENU = { 'New folder': 'f_new', 'Move within book': 'f_in', 'Move folder': 'f_move', 'Move to folder': 'f_move', 'Select': 'f_pick', 'Select all inside': 'f_pick', 'New subfolder': 'f_new', 'Rename folder': 'f_edit',
   'Delete': 'f_bin', 'Delete folder': 'f_bin', 'Delete highlight': 'f_bin', 'Delete comment': 'f_note', 'Rename': 'f_edit', 'Edit comment': 'f_edit' };
 const popupPlain = openPopup;
 openPopup = (x, y, items) => {
@@ -356,6 +356,10 @@ function folderRow(box, path, shut, toggle, items) {
   rowMenu(row, lastOf(path), items);
   const kids = el('div', box, 'kids'); kids.hidden = shut; return kids;
 }
+function folderMark(kids, ids) {
+  const row = kids.previousSibling, b = el('span', row);
+  b.dataset.files = JSON.stringify([...new Set(ids)]); row.insertBefore(b, row.querySelector('.dots'));
+}
 function tick(row, set, key, redraw) {
   const c = el('input', row); c.type = 'checkbox'; c.checked = set.has(key); c.setAttribute('aria-label', 'Select');
   c.onchange = () => { c.checked ? set.add(key) : set.delete(key); redraw(); };
@@ -366,15 +370,92 @@ function toolbar(root, set, keys, start, stop, redraw, newOne, move, remove) {
     const b = el('button', bar, pic === 'f_bin' ? 'danger' : ''); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label);
     icon(b, pic); b.disabled = !!off; b.onclick = fn;
   };
-  if (!set) { add('New folder', 'f_new', newOne); add('Select', 'f_pick', start, !keys.length); return; }
+  if (!set) {
+    add('New folder', 'f_new', newOne); bar.lastChild.classList.add('named'); el('span', bar.lastChild, '', 'New folder');
+    add('Select', 'f_pick', start, !keys.length); return;
+  }
   el('b', bar, '', set.size + ' selected');
   const all = set.size === keys.length;
   add(all ? 'Clear selection' : 'Select all', all ? 'f_none' : 'f_all', () => { if (all) set.clear(); else keys.forEach(k => set.add(k)); redraw(); });
   add('Move to folder', 'f_move', move, !set.size); add('Delete', 'f_bin', remove, !set.size); add('Done', 'f_done', stop);
 }
+// ---- Books fold in each list, and can hold their own folders. ----
+const plainName = n => String(n || '').trim().toLowerCase().replace(/\.pdf$/, '');
+const bookState = { bm: {}, hl: {}, cm: {} }, openSubs = new Set();
+const placeOf = (kind, name, paths) => { const e = window.GROUPS && GROUPS.get('at|' + kind + '|' + plainName(name)); return e && paths.includes(e.to) ? e.to : ''; };
+function shiftPlaces(kind, path, to) {
+  if (window.GROUPS) GROUPS.all('at|' + kind + '|').forEach(e => { if (within(e.to, path)) GROUPS.set(e.id, true, to ? to + e.to.slice(path.length) : joinPath(upOf(path), e.to.slice(path.length + 1))); });
+}
+function moveFolder(path, paths, go) {
+  pickFolder('Move folder ' + lastOf(path), paths.filter(p => !within(p, path)), upOf(path), up => {
+    const to = joinPath(up, lastOf(path));
+    if (to === path) return;
+    if (paths.includes(to)) return say('A folder with that name already exists.');
+    go(to);
+  }, name => joinPath('', name));
+}
+// o: kind, name, items, field, row(parent, item), setSub(items, sub), moveBook(), redraw()
+function bookGroup(box, o) {
+  const state = bookState[o.kind], book = plainName(o.name), filtering = filterWords().length > 0;
+  if (filtering) state.was = true;
+  else if ((state.was || state.open === undefined) && typeof cur !== 'undefined' && cur) { state.open = plainName(cur.name); state.was = false; }
+  const open = filtering || state.open === book, prefix = 'bk|' + o.kind + '|' + book + '|';
+  const stored = window.GROUPS ? GROUPS.all(prefix).map(e => e.id.slice(prefix.length)) : [];
+  const subs = [...new Set([...stored, ...o.items.map(x => x[o.field]).filter(Boolean)])].sort(byName);
+  const add = name => { GROUPS.set(prefix + name, true); state.open = book; openSubs.add(prefix + name); };
+  const group = el('div', box, 'group'), row = el('div', group, 'row'), head = el('div', row, 'gname');
+  head.style.cssText = 'flex:1;min-width:0;cursor:pointer'; head.tabIndex = 0; head.title = o.name;
+  head.setAttribute('role', 'button'); head.setAttribute('aria-expanded', open);
+  el('span', head, 'bname', (open ? '▾ ' : '▸ ') + o.name);
+  const { id: docId, f: docFile } = o.doc, meta = el('small', head);
+  head.dataset.doc = docId;
+  el('span', meta, '', docFile || !shown ? dated(infoOf(docId, o.name).modified) : 'Not on this device');
+  el('span', meta).dataset.file = docId;
+  head.onclick = () => { if (filtering) return; state.open = open ? null : book; o.redraw(); };
+  head.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); head.onclick(); } };
+  rowMenu(row, o.name, () => [
+    ['New folder', () => askName('New folder in this book', '', 'Create', name => { add(name); o.redraw(); })],
+    ['Move to folder', o.moveBook]
+  ]);
+  const body = el('div', group, 'kids'); body.hidden = !open;
+  const draw = (parent, x) => {
+    o.row(parent, x, () => pickFolder('Move within book', subs, x[o.field] || '', sub => { if (sub) openSubs.add(prefix + sub); o.setSub([x], sub); }, add));
+  };
+  subs.forEach(sub => {
+    const here = o.items.filter(x => x[o.field] === sub);
+    if (filtering && !here.length) return;
+    const id = prefix + sub, shut = !filtering && !openSubs.has(id);
+    const kids = folderRow(body, sub, shut, () => { shut ? openSubs.add(id) : openSubs.delete(id); o.redraw(); }, () => [
+      ['Rename folder', () => askName('Rename folder', sub, 'Rename', name => {
+        if (name === sub) return;
+        if (subs.includes(name)) return say('A folder with that name already exists.');
+        GROUPS.set(id, false); add(name); o.setSub(here, name);
+      })],
+      ['Delete folder', () => { if (confirm('Delete the folder "' + sub + '"? What is inside stays in the book.')) { GROUPS.set(id, false); o.setSub(here, ''); } }]
+    ]);
+    here.forEach(x => draw(kids, x));
+  });
+  o.items.filter(x => !x[o.field]).forEach(x => draw(body, x));
+  return head;
+}
 // ---- Bookmarks. ----
 let pickedMarks = null;
 const redrawMarks = () => showMarks(bm);
+const markName = x => (findPdf(x) || x).name;
+const markTop = x => bmFolders.includes(x.folder) ? x.folder : placeOf('bm', markName(x), bmFolders);
+function setMarkSub(list, sub) {
+  const keys = new Set(list.map(x => x.key)), next = bm.map(b => keys.has(b.key) ? { ...b, sub } : b);
+  showMarks(next); next.filter(b => keys.has(b.key)).forEach(b => queue('addBookmark', b));
+}
+function moveMarkBook(name) {
+  const put = path => {
+    GROUPS.set('at|bm|' + plainName(name), true, path); if (path) openFolders.add(path);
+    const mine = bm.filter(x => x.folder && plainName(markName(x)) === plainName(name));
+    mine.forEach(x => x.folder = ''); redrawMarks();
+    if (mine.length) queue('moveBookmarks', mine.map(x => ({ key: x.key, folder: '' })));
+  };
+  pickFolder('Move book', bmFolders, placeOf('bm', name, bmFolders), put, path => addMarkFolder('', path));
+}
 function addMarkFolder(up, name) {
   const path = joinPath(up, name);
   if (!bmFolders.includes(path)) { bmFolders.push(path); saveFolders(); }
@@ -391,46 +472,50 @@ function dropMarks(list) {
 }
 const chooseForMarks = (list, current) => pickFolder(list.length === 1 ? 'Move bookmark' : 'Move ' + list.length + ' bookmarks',
   bmFolders, current, path => moveMarks(list, path), name => addMarkFolder('', name));
+function shiftMarkFolder(path, to) {
+  const shift = p => within(p, path) ? to + p.slice(path.length) : p;
+  const moved = bm.filter(x => x.folder && within(x.folder, path));
+  shiftPlaces('bm', path, to);
+  moved.forEach(x => x.folder = shift(x.folder));
+  [...openFolders].forEach(p => { if (within(p, path)) openFolders.add(shift(p)); });
+  bmFolders = bmFolders.map(shift); saveFolders(); redrawMarks();
+  if (moved.length) queue('moveBookmarks', moved.map(x => ({ key: x.key, folder: x.folder })));
+}
 function renameMarkFolder(path) {
   askName('Rename folder', lastOf(path), 'Rename', name => {
     const to = joinPath(upOf(path), name); if (to === path) return;
     if (bmFolders.includes(to)) return say('A folder with that name already exists.');
-    const shift = p => within(p, path) ? to + p.slice(path.length) : p;
-    const moved = bm.filter(x => x.folder && within(x.folder, path));
-    moved.forEach(x => x.folder = shift(x.folder));
-    [...openFolders].forEach(p => { if (within(p, path)) openFolders.add(shift(p)); });
-    bmFolders = bmFolders.map(shift); saveFolders(); redrawMarks();
-    if (moved.length) queue('moveBookmarks', moved.map(x => ({ key: x.key, folder: x.folder })));
+    shiftMarkFolder(path, to);
   });
 }
 markLevel = (box, path) => {
   const filtering = filterWords().length > 0, hit = x => passes(markText(x));
-  bmFolders.filter(p => upOf(p) === path && (!filtering || bm.some(x => within(x.folder, p) && hit(x)))).forEach(p => {
+  bmFolders.filter(p => upOf(p) === path && (!filtering || bm.some(x => within(markTop(x), p) && hit(x)))).forEach(p => {
     const shut = !filtering && !openFolders.has(p);
     const kids = folderRow(box, p, shut, () => { shut ? openFolders.add(p) : openFolders.delete(p); redrawMarks(); }, () => [
       ['New subfolder', () => askName('New subfolder of ' + lastOf(p), '', 'Create', name => { openFolders.add(p); addMarkFolder(p, name); redrawMarks(); })],
       ['Rename folder', () => renameMarkFolder(p)],
-      ['Select all inside', () => { pickedMarks = new Set(bm.filter(x => x.folder && within(x.folder, p)).map(x => x.key)); openFolders.add(p); redrawMarks(); }],
-      ['Delete folder', () => { if (confirm('Delete the folder "' + lastOf(p) + '"? What is inside moves up one level.')) deleteFolder(p); }]
+      ['Move folder', () => moveFolder(p, bmFolders, to => shiftMarkFolder(p, to))],
+      ['Select all inside', () => { pickedMarks = new Set(bm.filter(x => markTop(x) && within(markTop(x), p)).map(x => x.key)); openFolders.add(p); redrawMarks(); }],
+      ['Delete folder', () => { if (confirm('Delete the folder "' + lastOf(p) + '"? What is inside moves up one level.')) shiftPlaces('bm', p, ''); deleteFolder(p); }]
     ]);
+    folderMark(kids, bm.filter(x => markTop(x) && within(markTop(x), p)).map(x => (findPdf(x) || x).id));
     if (!shut) markLevel(kids, p);
   });
   // Bookmarks in this folder, under one heading for each PDF, in page order.
   const groups = new Map();
-  bm.filter(x => (bmFolders.includes(x.folder) ? x.folder : '') === path && hit(x)).forEach(x => {
+  bm.filter(x => markTop(x) === path && hit(x)).forEach(x => {
     const f = findPdf(x), id = f ? f.id : x.id;
     if (!groups.has(id)) groups.set(id, { f, name: f ? f.name : x.name, list: [] });
     groups.get(id).list.push(x);
   });
   [...groups].sort(([a, x], [b, y]) => order(infoOf(a, x.name), infoOf(b, y.name))).forEach(([id, { f, name, list }]) => {
-    const group = el('div', box, 'group'), head = el('div', group, 'gname');
-    head.dataset.doc = id; head.title = name;
-    el('span', head, '', name); el('small', head, '', f || !shown ? dated(infoOf(id, name).modified) : 'Not on this device');
-    head.prepend(head.lastChild); badge(head, 'file', id);
-    list.sort((a, b) => a.page - b.page || (a.y || 0) - (b.y || 0)).forEach(x => bookmarkRow(group, x, f));
+    list.sort((a, b) => a.page - b.page || (a.y || 0) - (b.y || 0));
+    const head = bookGroup(box, { kind: 'bm', name, items: list, field: 'sub', redraw: redrawMarks, setSub: setMarkSub,
+      doc: { id, f }, moveBook: () => moveMarkBook(name), row: (parent, x, within_) => bookmarkRow(parent, x, f, within_) });
   });
 };
-bookmarkRow = (parent, x, f) => {
+bookmarkRow = (parent, x, f, inBook) => {
   const row = el('div', parent, 'row bmk');
   const open = button(row, '', '', () => {
     if (pickedMarks) { pickedMarks.has(x.key) ? pickedMarks.delete(x.key) : pickedMarks.add(x.key); return redrawMarks(); }
@@ -449,6 +534,7 @@ bookmarkRow = (parent, x, f) => {
       const next = { ...now, label };
       showMarks(bm.map(b => b.key === x.key ? next : b)); queue('addBookmark', next);
     })],
+    ['Move within book', inBook],
     ['Move to folder', () => chooseForMarks([x], x.folder || '')],
     ['Select', () => { pickedMarks = new Set([x.key]); redrawMarks(); }],
     ['Delete', () => dropMarks([x])]
@@ -483,11 +569,28 @@ nav.onclick = () => {
 // Highlight folders are their own list. It is kept and synced like the notes of one more file.
 const FOLDERS = '_folders';
 const folderDoc = () => Object.values(db).find(r => r.id === FOLDERS) || (db[FOLDERS] = { id: FOLDERS, n: FOLDERS, s: 0, h: '', items: [] });
-const noteFolders = () => [...new Set(Object.values(db).filter(r => r.id === FOLDERS).flatMap(r => r.items).filter(x => !x.del).map(x => x.id))].sort(byName);
+const folderItems = () => Object.values(db).filter(r => r.id === FOLDERS).flatMap(r => r.items);
+// Kept in the folder list, marked deleted so that pages without this feature pass over them.
+window.GROUPS = {
+  get: id => folderItems().filter(x => x.id === id).sort((a, b) => b.t - a.t).find(() => true),
+  all: prefix => folderItems().filter(x => x.on && String(x.id).startsWith(prefix)),
+  set: (id, on, to) => {
+    const d = folderDoc(), old = d.items.find(x => x.id === id), entry = { id, del: true, on, to, t: Date.now() };
+    old ? Object.assign(old, entry) : d.items.push(entry); d.dirty = true; save(); soon();
+  }
+};
+if (bm.length || bmFolders.length) redrawMarks();
+// Comments have their own folders. Until first moved, a comment stays where its highlight was.
+const topField = () => tab === 'cm' ? 'cfolder' : 'folder';
+const topOwn = x => (tab === 'cm' ? x.cfolder ?? x.folder : x.folder) || '';
+const noteFolders = () => [...new Set(tab === 'cm'
+  ? [...GROUPS.all('cm|').map(e => e.id.slice(3)), ...Object.values(db).filter(r => r.id !== FOLDERS).flatMap(r => r.items).filter(x => !x.del && x.note).map(topOwn).filter(Boolean)]
+  : folderItems().filter(x => !x.del).map(x => x.id))].sort(byName);
 let openNotes; try { openNotes = new Set(JSON.parse(localStorage.getItem('noteFolders:v1')) || []); } catch (e) { openNotes = new Set(); }
 const keepOpen = () => { try { localStorage.setItem('noteFolders:v1', JSON.stringify([...openNotes])); } catch (e) {} };
 let pickedNotes = null;
 function setFolder(path, live) {
+  if (tab === 'cm') return GROUPS.set('cm|' + path, live);
   const d = folderDoc(), old = d.items.find(x => x.id === path), entry = { id: path, del: !live, t: Date.now() };
   old ? Object.assign(old, entry) : d.items.push(entry); d.dirty = true;
 }
@@ -501,11 +604,14 @@ function addNoteFolder(up, name) {
 function changeAll(items, edit) {
   const all = new Set(items);
   Object.values(db).forEach(r => { if (r.items.some(x => all.has(x))) r.dirty = true; });
-  items.forEach(x => Object.assign(x, edit, { t: Date.now() })); done();
+  items.forEach(x => {
+    if ('folder' in edit && x.note && x.cfolder === undefined) x.cfolder = x.folder || '';
+    Object.assign(x, edit, { t: Date.now() });
+  }); done();
 }
 const live = () => Object.values(db).filter(r => r.id !== FOLDERS).flatMap(r => r.items.filter(x => !x.del && (tab === 'hl' || x.note)));
 const chooseForNotes = (items, current) => pickFolder(items.length === 1 ? 'Move highlight' : 'Move ' + items.length + ' highlights', noteFolders(), current,
-  path => { openNotes.add(path); keepOpen(); pickedNotes = null; changeAll(items, { folder: path }); }, name => addNoteFolder('', name));
+  path => { openNotes.add(path); keepOpen(); pickedNotes = null; changeAll(items, { [topField()]: path }); }, name => addNoteFolder('', name));
 function dropNotes(items, ask) {
   const withNote = items.some(x => x.note);
   if ((ask || withNote) && !confirm('Delete ' + items.length + ' highlight(s)?' + (withNote ? ' Their comments are removed too.' : ''))) return;
@@ -520,12 +626,16 @@ function shiftNoteFolder(path, to) {
     if (openNotes.has(p)) openNotes.add(next);
   });
   keepOpen();
-  const inside = Object.values(db).filter(r => r.id !== FOLDERS).flatMap(r => r.items).filter(x => x.folder && within(x.folder, path));
+  shiftPlaces(tab, path, to);
+  const inside = Object.values(db).filter(r => r.id !== FOLDERS).flatMap(r => r.items).filter(x => topOwn(x) && within(topOwn(x), path));
   const all = new Set(inside);
   Object.values(db).forEach(r => { if (r.items.some(x => all.has(x))) r.dirty = true; });
-  inside.forEach(x => Object.assign(x, { folder: shift(x.folder), t: Date.now() })); done();
+  inside.forEach(x => {
+    if (tab === 'hl' && x.note && x.cfolder === undefined) x.cfolder = x.folder || '';
+    Object.assign(x, { [topField()]: shift(topOwn(x)), t: Date.now() });
+  }); done();
 }
-function noteRow(parent, r, x) {
+function noteRow(parent, r, x, inBook) {
   const row = el('div', parent, 'row nrow'), b = el('button', row, 'anitem c' + x.c);
   el('small', b, '', 'Page ' + x.p); b.append(x.text);
   const at = findPdf({ id: r.id, name: r.n, file: { n: r.n, s: r.s, h: r.h } });
@@ -539,7 +649,8 @@ function noteRow(parent, r, x) {
   };
   if (pickedNotes) return tick(row, pickedNotes, x, list);
   rowMenu(row, x.text.slice(0, 40), () => [
-    ['Move to folder', () => chooseForNotes([x], x.folder || '')],
+    ['Move within book', inBook],
+    ['Move to folder', () => chooseForNotes([x], topOwn(x))],
     ['Select', () => { pickedNotes = new Set([x]); list(); }],
     ...(x.note ? [
       ['Edit comment', () => askText('Edit comment', x.note, 4, note => changeAll([Object.values(db).flatMap(d => d.items).find(y => y.id === x.id) || x], { note }))],
@@ -558,15 +669,27 @@ function noteLevel(parent, path, folders, shownItems) {
         if (noteFolders().includes(to)) return say('A folder with that name already exists.');
         shiftNoteFolder(p, to);
       })],
-      ['Select all inside', () => { pickedNotes = new Set(live().filter(x => x.folder && within(x.folder, p))); openNotes.add(p); keepOpen(); list(); }],
+      ['Move folder', () => moveFolder(p, folders, to => shiftNoteFolder(p, to))],
+      ['Select all inside', () => { pickedNotes = new Set(shownItems.flatMap(([r, items]) => items.filter(x => { const at = topOwn(x) || placeOf(tab, r.n, folders); return at && within(at, p); }))); openNotes.add(p); keepOpen(); list(); }],
       ['Delete folder', () => { if (confirm('Delete the folder "' + lastOf(p) + '"? What is inside moves up one level.')) shiftNoteFolder(p, ''); }]
     ]);
+    folderMark(kids, shownItems.filter(([r, items]) => items.some(x => { const at = folders.includes(topOwn(x)) ? topOwn(x) : placeOf(tab, r.n, folders); return at && within(at, p); }))
+      .map(([r]) => { const f = findPdf({ id: r.id, name: r.n, file: { n: r.n, s: r.s, h: r.h } }); return f ? f.id : r.id; }));
     if (!shut) noteLevel(kids, p, folders, shownItems);
   });
   shownItems.forEach(([r, items]) => {
-    const here = items.filter(x => (folders.includes(x.folder) ? x.folder : '') === path); if (!here.length) return;
-    const group = el('div', parent, 'group'); el('div', group, 'anh', r.n);
-    here.forEach(x => noteRow(group, r, x));
+    const here = items.filter(x => (folders.includes(topOwn(x)) ? topOwn(x) : placeOf(tab, r.n, folders)) === path); if (!here.length) return;
+    const field = tab === 'cm' ? 'csub' : 'sub';
+    const pdf = findPdf({ id: r.id, name: r.n, file: { n: r.n, s: r.s, h: r.h } });
+    bookGroup(parent, { kind: tab, name: r.n, doc: { id: pdf ? pdf.id : r.id, f: pdf }, items: here, field, redraw: list, row: (into, x, inBook) => noteRow(into, r, x, inBook),
+      setSub: (some, sub) => changeAll(some, { [field]: sub }),
+      moveBook: () => {
+        const put = to => {
+          GROUPS.set('at|' + tab + '|' + plainName(r.n), true, to); if (to) { openNotes.add(to); keepOpen(); }
+          changeAll(r.items.filter(x => !x.del && (tab === 'hl' || x.note)), { [topField()]: '' });
+        };
+        pickFolder('Move book', folders, placeOf(tab, r.n, folders), put, name => addNoteFolder('', name));
+      } });
   });
 }
 function list() {
@@ -585,8 +708,9 @@ function list() {
     () => dropNotes([...pickedNotes], true));
   noteLevel(box, '', noteFolders(), shownItems);
   if (!all.length) el('div', box, 'note', tab === 'hl' ? 'Select text in a PDF to highlight it.' : 'Tap a highlight and choose Comment.');
+  badges();
 }
-function refresh() { paintNotes(); if (!box.hidden) list(); }
+function refresh() { paintNotes(); if (!box.hidden) list(); if (!$('marks').hidden) redrawMarks(); }
 // The search box at the top filters this list too.
 $('q').addEventListener('input', () => setTimeout(() => { if (!box.hidden) list(); }, 250));
 // ---- One file per PDF in your Drive, in the folder "Library notes". ----
