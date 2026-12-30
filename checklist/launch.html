@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI Checklists</title>
+<link rel="icon" href="hub-192.png"><link rel="apple-touch-icon" href="hub-192.png"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#0b1f5c">
+<style>body{margin:0;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#eef3fb;color:#14294a;font:16px sans-serif;text-align:center}
+.pl{font-size:56px;animation:t 2.4s ease-in-out infinite alternate}@keyframes t{from{transform:translateX(-90px)}to{transform:translateX(90px)}}@media(prefers-reduced-motion:reduce){.pl{animation:none}}button{padding:14px 36px;border:0;border-radius:24px;background:#1a3256;color:#fff;font:inherit}</style>
+<img src="hub-192.png" alt="" width="96" height="96">
+<div class="pl">✈︎</div><b id="m">Opening the app…</b><button id="r" hidden>Reload</button>
+<script>
+const APP_URL='../'; /* opens Aviation Hub, so saved photos stay reachable */
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+async function go(){r.hidden=true;m.textContent='Opening the app…';
+ const c=new AbortController(),t=setTimeout(()=>c.abort(),20000);
+ try{await fetch(APP_URL,{mode:'no-cors',cache:'no-store',signal:c.signal});location.href=APP_URL}
+ catch(e){m.textContent=navigator.onLine?'The app is not responding':'You are offline';r.hidden=false}
+ clearTimeout(t)}
+r.onclick=go;go();
+</script>
