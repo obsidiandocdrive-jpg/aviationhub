@@ -239,6 +239,39 @@ highlightSelection = tracked(highlightSelection);
 change = tracked(change);
 changeAll = tracked(changeAll);
 bookmarkText = tracked(bookmarkText);
+// ---- Selected text + star: a bookmark titled with that text, and no highlight. ----
+// Selecting highlights at once, so the latest selection is remembered and its highlight taken back.
+let picked = null;
+const selected = () => { const s = getSelection(); return s.isCollapsed || !s.rangeCount || !view.contains(s.getRangeAt(0).commonAncestorContainer) ? '' : s.toString().replace(/\s+/g, ' ').trim(); };
+const highlightOnly = highlightSelection;
+highlightSelection = () => {
+  const text = selected(), last = past[past.length - 1];
+  highlightOnly();
+  const step = past[past.length - 1];
+  if (text && step !== last) picked = { text, step, doc: cur.id };
+};
+const starry = t => t.closest('#star, #mark') || (t.closest('#pinBar button') || {}).source === $('mark');
+// Capture phase: these run before the selection is lost and before the normal star action.
+document.addEventListener('pointerdown', e => {
+  if (starry(e.target)) { if (selected()) highlightSelection(); }
+  else if (!e.target.closest('#more, #menu')) picked = null;
+}, true);
+document.addEventListener('click', e => {
+  if (!starry(e.target) || !cur || !cur.doc) return;
+  if (selected()) highlightSelection();
+  const p = picked && picked.doc === cur.id ? picked : null, loose = selected();   // loose: rotated page, never highlighted
+  if (!p && !loose) return;   // nothing selected: the star works as before
+  e.stopImmediatePropagation(); e.preventDefault(); picked = null;
+  if (!p) { bookmarkText({ p: cur.page, text: loose }); getSelection().removeAllRanges(); return; }
+  const change1 = p.step.items.find(c => !JSON.parse(c.now).del), item = change1 && allItems().find(x => x.id === change1.id);
+  if (!item) return;
+  const full = item.text, count = bm.length;
+  item.text = p.text; bookmarkText(item); item.text = full;
+  const added = bm.length > count, mine = added ? past.pop() : null;
+  if (past[past.length - 1] === p.step) { travel(true); future.pop(); }   // removes the highlight, restores any it replaced
+  if (mine) past.push(mine);
+  say(added ? 'Bookmark saved.' : 'This text is already bookmarked.');
+}, true);
 function travel(back) {
   const step = (back ? past : future).pop();
   if (!step) return say(back ? 'Nothing to undo.' : 'Nothing to redo.');
